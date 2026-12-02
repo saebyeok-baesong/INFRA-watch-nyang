@@ -189,9 +189,9 @@ variable "cloudtrail_retention_days" {
 }
 
 variable "budget_limit_usd" {
-  description = "월 예산(USD)"
+  description = "월 예산(USD, 부가세 포함). 지원금 40만 원 ÷ 1,450원/USD"
   type        = number
-  default     = 100
+  default     = 275
 }
 
 variable "alert_email" {
