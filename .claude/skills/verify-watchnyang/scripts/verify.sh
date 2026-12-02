@@ -9,6 +9,7 @@ KUBECONFIG="$(mktemp)"
 export KUBECONFIG
 PF=""
 trap '[[ -z "$PF" ]] || kill "$PF" 2>/dev/null || true; rm -f "$KUBECONFIG"' EXIT
+trap 'exit 130' INT TERM
 fails=0
 
 check() {
@@ -49,11 +50,13 @@ site() {
 tunnel() {
   kube
   case "${1:-}" in
-    argocd) kubectl -n argocd port-forward svc/argocd-server 8443:443 ;;
-    traefik-metrics) kubectl -n traefik port-forward deploy/traefik 9100:9100 ;;
-    api-metrics) kubectl -n maemusae port-forward svc/api 18001:8000 ;;
+    argocd) kubectl -n argocd port-forward svc/argocd-server 8443:443 & ;;
+    traefik-metrics) kubectl -n traefik port-forward deploy/traefik 9100:9100 & ;;
+    api-metrics) kubectl -n maemusae port-forward svc/api 18001:8000 & ;;
     *) echo "usage: verify.sh tunnel argocd|traefik-metrics|api-metrics" >&2; exit 2 ;;
   esac
+  PF=$!
+  wait "$PF"
 }
 
 probe() {
