@@ -25,7 +25,7 @@ export TF_VAR_aws_account_id=<12자리 계정 ID>
 export TF_VAR_alert_email=<예산 알림, RDS 경보와 이벤트를 받을 메일>
 ```
 
-1. bootstrap 을 로컬 state 로 적용합니다. 계정에 GitHub OIDC 공급자가 이미 있으면 `-var create_github_oidc_provider=false` 를 붙입니다.
+1. 새 계정이면 bootstrap 을 로컬 state 로 적용합니다(아래 bootstrap state 문단 참고). 계정에 GitHub OIDC 공급자가 이미 있으면 `-var create_github_oidc_provider=false` 를 붙입니다.
 
 	```sh
 	terraform -chdir=terraform/bootstrap init
@@ -60,7 +60,11 @@ export TF_VAR_alert_email=<예산 알림, RDS 경보와 이벤트를 받을 메�
 
 6. 10-base output 을 다른 레포 설정에 옮깁니다. `ecr_push_role_arns` 와 `security_scan_role_arns` 는 각 저장소 CI 가 assume 할 역할, `security_scan_bucket` 과 `security_scan_prefix` 는 스캔 결과를 올릴 버킷과 접두사입니다. `prometheus_volume.id` 는 gitops 의 Prometheus 정적 PV 에 넣습니다([docs/architecture.md](docs/architecture.md#prometheus-데이터-볼륨)).
 
-bootstrap state 를 S3 로 옮기려면 `terraform/bootstrap/versions.tf` 에 `backend "s3" {}` 를 더하고 key `bootstrap/terraform.tfstate` 로 `init -migrate-state` 합니다.
+bootstrap state 도 S3(`bootstrap/terraform.tfstate`)에 있습니다. 새 계정에서 처음 적용할 때는 state 버킷이 없으므로 `terraform/bootstrap/versions.tf` 의 `backend "s3" {}` 를 잠시 빼고 1번을 실행한 뒤, 되돌려 놓고 state 를 옮깁니다. 이미 적용한 계정에서는 `-migrate-state` 없이 `init` 합니다.
+
+```sh
+terraform -chdir=terraform/bootstrap init -migrate-state -backend-config=backend.hcl -backend-config="bucket=maemusae-tfstate-$TF_VAR_aws_account_id"
+```
 
 ## GitHub 설정 체크리스트
 
