@@ -262,7 +262,7 @@ psycopg.connect(host=host, dbname="incident", user="incident_app", password=toke
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
 | Ingress (traefik) | `/api` → api, `/` → web. `/metrics`, `/health`, `/docs` 는 밖에 열지 않는다 |
-| SecretStore, ExternalSecret 2개 | `maemusae/api`(JSON), `maemusae/openai`(문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
+| SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `maemusae/openai`(문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
 
 앱 Pod 는 모두 `role=app` 노드에 뜹니다(nodeSelector, toleration). 도메인과 SES 가 없어 `APP_ENV=dev` 로 띄웁니다. production 은 https 쿠키, 운영 도메인, SMTP 가 없으면 시작하지 않습니다.
 
