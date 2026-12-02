@@ -24,6 +24,8 @@ spec:
         - { key: role, operator: Equal, value: app, effect: NoSchedule }
       securityContext:
         runAsNonRoot: true
+        # 이미지의 USER 가 이름이라 kubelet 이 비root 인지 확인하지 못한다. UID 를 적는다 (backend/Dockerfile 의 app)
+        runAsUser: 10001
       containers:
         - name: migrate
           image: {{ required "gitops/apps/images.yaml 에 api 이 없다" .Values.api }}
