@@ -52,6 +52,35 @@ resource "aws_route53_record" "ses_dkim" {
   records = ["${aws_sesv2_email_identity.report[0].dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
 }
 
+# NLB 의 TLS 리스너가 쓸 인증서. 검증 레코드를 남겨 두어야 자동 갱신된다
+resource "aws_acm_certificate" "this" {
+  count = var.ses_domain != "" && var.route53_zone_id != "" ? 1 : 0
+
+  domain_name       = var.ses_domain
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_route53_record" "acm_validation" {
+  count = length(aws_acm_certificate.this)
+
+  zone_id = var.route53_zone_id
+  name    = tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_name
+  type    = tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_type
+  ttl     = 300
+  records = [tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_value]
+}
+
+resource "aws_acm_certificate_validation" "this" {
+  count = length(aws_acm_certificate.this)
+
+  certificate_arn         = aws_acm_certificate.this[0].arn
+  validation_record_fqdns = [aws_route53_record.acm_validation[0].fqdn]
+}
+
 resource "aws_sns_topic" "alerts" {
   name = "${var.name}-alerts"
 }

@@ -40,6 +40,11 @@ output "route53_zone_id" {
   value = var.route53_zone_id
 }
 
+output "certificate_arn" {
+  description = "Traefik NLB 의 TLS 리스너에 넣을 ACM 인증서"
+  value       = one(aws_acm_certificate_validation.this[*].certificate_arn)
+}
+
 # 아래는 gitops values 와 다른 레포 CI 설정에 옮겨 적을 값이다
 output "nat_public_ip" {
   value = module.network.nat_public_ip
