@@ -8,6 +8,9 @@ mock_provider "aws" {
 variables {
   aws_account_id = "123456789012"
   alert_email    = "ops@example.com"
+  # 기본값은 실제 도메인이다. with_domain 만 도메인을 넣는다
+  route53_zone_id = ""
+  ses_domain      = ""
 }
 
 run "no_domain" {
@@ -44,8 +47,8 @@ run "no_domain" {
   }
 
   assert {
-    condition     = length(aws_sesv2_email_identity.report) == 0 && length(aws_route53_record.ses_dkim) == 0
-    error_message = "ses_domain 이 비면 SES 를 만들지 않는다"
+    condition     = length(aws_sesv2_email_identity.report) == 0 && length(aws_route53_record.ses_dkim) == 0 && length(aws_acm_certificate.this) == 0
+    error_message = "ses_domain 이 비면 SES 와 인증서를 만들지 않는다"
   }
 
   assert {
@@ -286,8 +289,8 @@ run "with_domain" {
   }
 
   assert {
-    condition     = length(aws_sesv2_email_identity.report) == 1 && length(aws_route53_record.ses_dkim) == 3
-    error_message = "ses_domain 과 영역이 있으면 SES 도메인과 DKIM 레코드 3개"
+    condition     = length(aws_sesv2_email_identity.report) == 1 && length(aws_route53_record.ses_dkim) == 3 && length(aws_acm_certificate_validation.this) == 1
+    error_message = "ses_domain 과 영역이 있으면 SES 도메인, DKIM 레코드 3개, 인증서"
   }
 }
 

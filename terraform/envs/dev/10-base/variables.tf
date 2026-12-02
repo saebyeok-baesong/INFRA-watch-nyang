@@ -200,13 +200,13 @@ variable "alert_email" {
 }
 
 variable "ses_domain" {
-  description = "보고서 메일을 보낼 SES 도메인. 비우면 만들지 않는다"
+  description = "서비스 도메인. SES 와 ACM 인증서에 쓴다. 비우면 만들지 않는다"
   type        = string
-  default     = ""
+  default     = "watchnyang.click"
 }
 
 variable "route53_zone_id" {
   description = "도메인의 Route53 호스팅 영역 ID. 비우면 ExternalDNS 역할과 SES DKIM 레코드를 만들지 않는다"
   type        = string
-  default     = ""
+  default     = "Z09189762Q0STGW9W606H"
 }
