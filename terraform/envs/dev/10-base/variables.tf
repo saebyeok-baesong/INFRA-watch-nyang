@@ -138,6 +138,16 @@ variable "ecr_keep_images" {
   default     = 30
 }
 
+variable "github_oidc_repositories" {
+  description = "GitHub 저장소(owner/repo) => OIDC sub 에 나오는 이름(owner@ID/repo@ID). 새 저장소는 sub 에 숫자 ID 가 붙는다. 값은 gh api repos/<owner>/<repo>/actions/oidc/customization/sub 의 sub_claim_prefix 에서 repo: 를 뺀 것"
+  type        = map(string)
+  default = {
+    "saebyeok-baesong/SERVICE-watch-nyang" = "saebyeok-baesong@360727125/SERVICE-watch-nyang@1469676846"
+    "saebyeok-baesong/OPS-watch-nyang"     = "saebyeok-baesong@360727125/OPS-watch-nyang@1470288960"
+    "saebyeok-baesong/INFRA-watch-nyang"   = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
+  }
+}
+
 variable "ecr_push_ref" {
   description = "ECR push 역할을 assume 할 수 있는 git ref"
   type        = string

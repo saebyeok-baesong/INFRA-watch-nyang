@@ -21,9 +21,9 @@ variable "region" {
 }
 
 variable "github_repository" {
-  description = "plan/apply 역할을 믿을 저장소 (owner/repo)"
+  description = "plan/apply 역할을 믿을 저장소. OIDC sub 에 나오는 이름(owner@ID/repo@ID)으로 쓴다. gh api repos/<owner>/<repo>/actions/oidc/customization/sub 로 확인한다"
   type        = string
-  default     = "saebyeok-baesong/INFRA-watch-nyang"
+  default     = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
 }
 
 variable "github_environments" {
