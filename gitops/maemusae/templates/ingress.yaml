@@ -1,5 +1,5 @@
 # 정문. Traefik(NLB 뒤)이 받는다. 경로는 /api 와 / 두 개뿐이라 /metrics, /health, /docs 는 밖에서 닿지 않는다
-# 도메인이 생기면 host 와 TLS 를 더한다
+# TLS 는 NLB, 도메인은 Traefik Service 가 맡는다(gitops/apps/traefik.yaml). host 를 넣으면 ExternalDNS 가 레코드를 하나 더 관리해 eks.sh down 이 멈출 수 있다
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

@@ -6,10 +6,13 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 data:
-  # 도메인과 https, SMTP(SES)가 생기기 전까지 dev 로 띄운다. production 은 COOKIE_SECURE, 운영 도메인, SMTP 가 없으면 시작을 거부한다
+  # SMTP(SES)를 연결하기 전까지 dev 로 띄운다. production 은 SMTP 가 없으면 시작을 거부한다
   APP_ENV: dev
   LOG_FORMAT: json
-  COOKIE_SECURE: "false"
+  COOKIE_SECURE: "true"
+  CORS_ORIGINS: https://watchnyang.click
+  FRONTEND_BASE_URL: https://watchnyang.click
+  SOCIAL_REDIRECT_BASE_URL: https://watchnyang.click/api/auth
   API_DOCS_ENABLED: "false"
   MAIL_BACKEND: console
   LLM_PROVIDER: openai
