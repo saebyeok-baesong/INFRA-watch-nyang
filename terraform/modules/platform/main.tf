@@ -83,9 +83,11 @@ resource "helm_release" "external_dns" {
 
   # policy=sync 라야 eks.sh down 이 Service 를 지울 때 Route53 레코드도 지운다
   values = [yamlencode(merge(local.platform_placement, {
-    provider       = { name = "aws" }
-    policy         = "sync"
-    txtOwnerId     = var.cluster_name
+    provider   = { name = "aws" }
+    policy     = "sync"
+    txtOwnerId = var.cluster_name
+    # 접두사가 없으면 최상위 도메인의 소유 TXT 가 영역 밖 이름이 된다
+    txtPrefix      = "extdns-%%{record_type}."
     extraArgs      = ["--zone-id-filter=${var.route53_zone_id}"]
     env            = [{ name = "AWS_REGION", value = var.region }]
     serviceAccount = { create = true, name = local.externaldns.service_account }
