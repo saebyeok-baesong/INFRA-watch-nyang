@@ -62,7 +62,7 @@ data "aws_iam_policy_document" "ecr_push_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${each.key}:ref:${var.ecr_push_ref}"]
+      values   = ["repo:${var.github_oidc_repositories[each.key]}:ref:${var.ecr_push_ref}"]
     }
   }
 }
@@ -103,7 +103,7 @@ data "aws_iam_policy_document" "scan_upload_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${each.key}:ref:refs/heads/main", "repo:${each.key}:pull_request"]
+      values   = ["repo:${var.github_oidc_repositories[each.key]}:ref:refs/heads/main", "repo:${var.github_oidc_repositories[each.key]}:pull_request"]
     }
   }
 }
