@@ -20,7 +20,7 @@ export TF_VAR_admin_principal_arns='["<bootstrap output apply_role_arn>"]'
 terraform/eks.sh up
 ```
 
-- 약 13분 걸린다(2026-12-02 측정, 774초). 그 뒤 Argo CD 가 앱을 배포하는 데 몇 분 더 걸린다.
+- 13~17분 걸린다(774초, 1007초 측정). 그 뒤 Argo CD 가 앱을 배포하는 데 몇 분 더 걸린다.
 - 준비 완료는 `verify.sh doctor` 와 `verify.sh site` 가 모두 `ok` 인 상태다.
 - 내리기는 `terraform/eks.sh down`, 이어서 `terraform/eks.sh leftovers` 다. 데이터가 있는 RDS 와 S3 는 남는다.
 
