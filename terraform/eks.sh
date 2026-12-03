@@ -157,6 +157,10 @@ drain() {
       sleep 10
     done
   fi
+  # finalizer 는 External Secrets 컨트롤러가 살아 있어야 풀린다
+  if kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; then
+    kubectl delete externalsecrets.external-secrets.io --all -A --timeout=2m
+  fi
   kubectl get svc -A -o json |
     jq -r '.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace) \(.metadata.name)"' |
     while read -r ns svc; do kubectl delete svc -n "$ns" "$svc" --timeout=5m; done
@@ -210,7 +214,7 @@ leftovers() {
   )" || die "listing resources failed"
   while read -r arn; do
     [[ -n "$arn" ]] || continue
-    # 종료된 인스턴스, 삭제된 NAT 는 destroy 뒤에도 한동안 태그 API 에 남는다
+    # 종료된 인스턴스, 삭제된 NAT 와 볼륨은 destroy 뒤에도 한동안 태그 API 에 남는다
     case "$arn" in
       *:instance/i-*)
         state="$(aws ec2 describe-instances --region "$REGION" --instance-ids "${arn##*/}" \
@@ -220,6 +224,10 @@ leftovers() {
         state="$(aws ec2 describe-nat-gateways --region "$REGION" --nat-gateway-ids "${arn##*/}" \
           --query 'NatGateways[].State' --output text 2>&1 || true)"
         [[ "$state" == deleted || "$state" == *NotFound* ]] && continue ;;
+      *:volume/vol-*)
+        state="$(aws ec2 describe-volumes --region "$REGION" --volume-ids "${arn##*/}" \
+          --query 'Volumes[].State' --output text 2>&1 || true)"
+        [[ "$state" == *InvalidVolume.NotFound* ]] && continue ;;
     esac
     found+=("$arn")
   done <<<"$arns"
