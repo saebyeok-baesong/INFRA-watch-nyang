@@ -1,0 +1,139 @@
+# 매무새 Pod 이벤트를 Loki 로, 지표와 /health/ready 탐침을 Prometheus 로 보낸다. 여러 개면 수집이 겹쳐서 하나만 띄운다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    targetRevision: 1.16.0
+    helm:
+      valuesObject:
+        alloy:
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          configMap:
+            content: |
+              loki.source.kubernetes_events "events" {
+                namespaces = ["maemusae"]
+                job_name   = "kube-events"
+                log_format = "json"
+                forward_to = [loki.write.watchnyang.receiver]
+              }
+
+              loki.write "watchnyang" {
+                endpoint {
+                  url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"
+                }
+                external_labels = { cluster = "maemusae" }
+              }
+
+              discovery.kubernetes "endpoints" {
+                role = "endpoints"
+              }
+
+              discovery.relabel "api" {
+                targets = discovery.kubernetes.endpoints.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_endpoint_port_name"]
+                  regex         = "maemusae;api;http"
+                  action        = "keep"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+              }
+
+              prometheus.scrape "api" {
+                job_name   = "api"
+                targets    = discovery.relabel.api.output
+                forward_to = [prometheus.remote_write.watchnyang.receiver]
+              }
+
+              discovery.relabel "kube_state_metrics" {
+                targets = discovery.kubernetes.endpoints.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_service_label_app_kubernetes_io_name", "__meta_kubernetes_endpoint_port_name"]
+                  regex         = "kube-state-metrics;http"
+                  action        = "keep"
+                }
+              }
+
+              prometheus.scrape "kube_state_metrics" {
+                job_name     = "kube-state-metrics"
+                targets      = discovery.relabel.kube_state_metrics.output
+                honor_labels = true
+                forward_to   = [prometheus.remote_write.watchnyang.receiver]
+              }
+
+              prometheus.exporter.blackbox "api_ready" {
+                config = "{ modules: { http_2xx: { prober: http, timeout: 5s } } }"
+                target {
+                  name    = "api-ready"
+                  address = "http://api.maemusae.svc.cluster.local:8000/health/ready"
+                  module  = "http_2xx"
+                }
+              }
+
+              discovery.relabel "api_ready" {
+                targets = prometheus.exporter.blackbox.api_ready.targets
+                rule {
+                  target_label = "job"
+                  replacement  = "api-ready"
+                }
+                rule {
+                  target_label = "namespace"
+                  replacement  = "maemusae"
+                }
+                rule {
+                  target_label = "app"
+                  replacement  = "api"
+                }
+                rule {
+                  target_label = "container"
+                  replacement  = "api"
+                }
+              }
+
+              prometheus.scrape "api_ready" {
+                job_name        = "api-ready"
+                targets         = discovery.relabel.api_ready.output
+                scrape_interval = "15s"
+                forward_to      = [prometheus.remote_write.watchnyang.receiver]
+              }
+
+              prometheus.remote_write "watchnyang" {
+                endpoint {
+                  url = "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write"
+                }
+                external_labels = { cluster = "maemusae" }
+              }
+        controller:
+          type: deployment
+          replicas: 1
+          nodeSelector:
+            role: platform
+          tolerations:
+            - { key: role, operator: Equal, value: platform, effect: NoSchedule }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

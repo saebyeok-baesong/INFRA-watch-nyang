@@ -45,7 +45,8 @@ terraform/
 | §3.2 노드그룹 platform(2c), app(2a), t4g.large, AL2023 ARM64, `role` 라벨과 taint | 20-eks | `aws_eks_node_group.this`, `aws_launch_template.node` (변수 `node_groups`) |
 | §3.3 코어타임 생성, 삭제 순서 | - | `terraform/eks.sh`, `.github/workflows/eks.yml` |
 | §4.1 LB Controller, External Secrets, ExternalDNS, Argo CD | 30-platform | `modules/platform/main.tf` `helm_release.*` |
-| §4.1 나머지 (kube-bench, Alloy, Loki, Grafana, Prometheus, Alertmanager, kube-state-metrics, metrics-server, node-exporter) | gitops 예정 | Argo CD 가 설치한다. Loki 의 IAM 역할만 10-base |
+| §4.1 Alloy | gitops | `gitops/apps/alloy-logs.yaml`(DaemonSet, Pod 로그), `gitops/apps/alloy.yaml`(Deployment 1개, Pod 이벤트, 지표, `/health/ready` 탐침). 받는 주소는 아래 "Alloy 가 보내는 곳" |
+| §4.1 나머지 (kube-bench, Loki, Grafana, Prometheus, Alertmanager, kube-state-metrics, metrics-server, node-exporter) | gitops 예정 | Argo CD 가 설치한다. Loki 의 IAM 역할만 10-base |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
 | §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
 | §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 incident, security DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
@@ -252,6 +253,17 @@ psycopg.connect(host=host, dbname="incident", user="incident_app", password=toke
 ## Argo CD 와 애드온 설치
 
 30-platform 은 LB Controller, External Secrets, Argo CD 를, 영역 ID 가 있으면 ExternalDNS 도 Helm 으로 설치합니다. LB Controller 웹훅이 Service 생성을 가로채서, 나머지 차트는 LB Controller 가 뜬 뒤 설치합니다. Argo CD 다음에 `argocd-apps` 차트로 root 앱을 만들고, root 앱이 `gitops/apps/` 의 Application 을 읽습니다 (저장소는 변수 `gitops_repo_url`, `main` 브랜치). kube-prometheus-stack, Loki, Alloy, Traefik, kube-bench, 앱은 Argo CD 가 `gitops/` 에서 설치합니다.
+
+## Alloy 가 보내는 곳
+
+매무새 쪽 수집은 Alloy 만 한다([SPEC adr/0002](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0002-observability-separation.md)). 라벨과 로그 형식은 [SPEC contracts/log-shipping.md](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/contracts/log-shipping.md) 를 따른다. 받는 쪽 Loki, kube-prometheus-stack 은 아직 없고, 설치할 때 아래 주소와 설정을 맞춘다.
+
+| 보내는 것 | 주소 | 받는 쪽이 맞출 것 |
+| --- | --- | --- |
+| Pod 로그, Pod 이벤트(`job="kube-events"`) | `http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push` | Loki Helm 릴리스 이름 `loki`, gateway 켬, `auth_enabled: false`. OPS 는 테넌트 헤더를 보내지 않는다 |
+| 지표(api `/metrics`, kube-state-metrics, `api-ready` 탐침) | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write` | 릴리스 이름 `kube-prometheus-stack`, `prometheus.prometheusSpec.enableRemoteWriteReceiver: true`, kube-state-metrics ServiceMonitor 끔(Alloy 가 `job="kube-state-metrics"` 로 이미 보낸다) |
+
+모든 로그와 지표에 `cluster="maemusae"` 가 붙는다. 로그는 `maemusae` namespace 만 모은다. 와치냥을 다른 클러스터로 옮기면 두 주소만 내부 NLB 로 바꾼다.
 
 ## gitops 매무새 앱
 
