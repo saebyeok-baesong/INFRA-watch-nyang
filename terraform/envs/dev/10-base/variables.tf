@@ -157,7 +157,7 @@ variable "ecr_push_ref" {
 variable "app_secrets" {
   description = "Secrets Manager 비밀. <name>/<항목> 이름으로 만든다. 값은 사람이 CLI 로 넣고 External Secrets 가 클러스터로 옮긴다"
   type        = list(string)
-  default     = ["api", "openai", "discord", "github-rollback-app", "discord-alerts-webhook"]
+  default     = ["api", "openai", "smtp", "discord", "github-rollback-app", "discord-alerts-webhook"]
 }
 
 variable "security_scan_repositories" {

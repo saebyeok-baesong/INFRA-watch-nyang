@@ -41,6 +41,7 @@ spec:
             - configMapRef: { name: api-config }
             - secretRef: { name: api-secrets }
             - secretRef: { name: openai, optional: true }
+            - secretRef: { name: smtp }
             - secretRef: { name: db }
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
