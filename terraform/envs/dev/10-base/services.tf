@@ -247,3 +247,20 @@ resource "aws_budgets_budget" "monthly" {
     }
   }
 }
+
+# api 가 SES SMTP 로 가입 인증 메일을 보낸다. SMTP 비밀번호가 되는 액세스 키는 state 에 남지 않게 CLI 로 만든다 (README)
+resource "aws_iam_user" "ses_smtp" {
+  count = length(aws_sesv2_email_identity.report)
+
+  name = "${var.name}-ses-smtp"
+}
+
+resource "aws_iam_user_policy" "ses_smtp" {
+  count = length(aws_iam_user.ses_smtp)
+
+  user = aws_iam_user.ses_smtp[0].name
+  policy = templatefile("${local.policy_dir}/ses-smtp.json.tftpl", {
+    identity_arn = aws_sesv2_email_identity.report[0].arn
+    from_address = "no-reply@${var.ses_domain}"
+  })
+}

@@ -6,7 +6,6 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 data:
-  # SMTP(SES)를 연결하기 전까지 dev 로 띄운다. production 은 SMTP 가 없으면 시작을 거부한다
   APP_ENV: dev
   LOG_FORMAT: json
   COOKIE_SECURE: "true"
@@ -14,7 +13,11 @@ data:
   FRONTEND_BASE_URL: https://watchnyang.click
   SOCIAL_REDIRECT_BASE_URL: https://watchnyang.click/api/auth
   API_DOCS_ENABLED: "false"
-  MAIL_BACKEND: console
+  MAIL_BACKEND: smtp
+  MAIL_FROM: 매무새 <no-reply@watchnyang.click>
+  MAIL_SMTP_HOST: email-smtp.ap-northeast-2.amazonaws.com
+  MAIL_SMTP_PORT: "587"
+  MAIL_SMTP_STARTTLS: "true"
   LLM_PROVIDER: openai
 
   # S3. 키와 엔드포인트를 비워 Pod Identity(maemusae/api)로 접근한다 (SERVICE #2 가 머지돼야 동작)
