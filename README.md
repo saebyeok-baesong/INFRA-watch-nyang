@@ -64,6 +64,13 @@ export TF_VAR_alert_email=<예산 알림, RDS 경보와 이벤트를 받을 메�
 	terraform/eks.sh up
 	```
 
+	`eks.sh up` 은 주말(KST)에는 올리지 않습니다. 정리는 GitHub 예약 실행이 자주 빠지므로 EventBridge 규칙 `maemusae-eks-sweep` 이 매일 17:30, 22:30 KST 에 `eks.yml` 의 sweep 을 부릅니다. 10-base 적용 뒤 이 저장소에 Actions 읽기·쓰기 권한만 준 fine-grained 토큰을 만들어 연결에 넣습니다. 토큰 만료 전에 같은 명령으로 바꿉니다.
+
+	```sh
+	read -rs TOKEN && aws events update-connection --name maemusae-github-actions --authorization-type API_KEY \
+	  --auth-parameters "{\"ApiKeyAuthParameters\":{\"ApiKeyName\":\"Authorization\",\"ApiKeyValue\":\"Bearer $TOKEN\"}}" && unset TOKEN
+	```
+
 6. 10-base output 을 다른 레포 설정에 옮깁니다. `ecr_push_role_arns` 와 `security_scan_role_arns` 는 각 저장소 CI 가 assume 할 역할, `security_scan_bucket` 과 `security_scan_prefix` 는 스캔 결과를 올릴 버킷과 접두사입니다. `prometheus_volume.id` 는 gitops 의 Prometheus 정적 PV 에 넣습니다([docs/architecture.md](docs/architecture.md#prometheus-데이터-볼륨)).
 
 bootstrap state 도 S3(`bootstrap/terraform.tfstate`)에 있습니다. 새 계정에서 처음 적용할 때는 state 버킷이 없으므로 `terraform/bootstrap/versions.tf` 의 `backend "s3" {}` 를 잠시 빼고 1번을 실행한 뒤, 되돌려 놓고 state 를 옮깁니다. 이미 적용한 계정에서는 `-migrate-state` 없이 `init` 합니다.
