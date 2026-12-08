@@ -1,0 +1,124 @@
+# 로그 저장소(Loki). Alloy 가 보낸 Pod 로그를 private 버킷 loki/ 아래에 둔다. 클러스터가 매일 다시 만들어져도 로그는 S3 에 남는다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+  # eks.sh down 이 Application 을 지울 때 Pod 까지 지워지게 한다. 청크를 S3 로 flush 한 뒤 내려간다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: loki
+    targetRevision: 7.7.0
+    helm:
+      valuesObject:
+        deploymentMode: SingleBinary
+        loki:
+          auth_enabled: false
+          commonConfig:
+            replication_factor: 1
+          storage:
+            # thanos 클라이언트만 storage_prefix 를 지원한다. IAM 이 loki/ 아래만 허용하므로 모든 객체를 접두사 아래에 둔다
+            use_thanos_objstore: true
+            bucketNames:
+              chunks: maemusae-private-646170419715
+              ruler: maemusae-private-646170419715
+            object_store:
+              type: s3
+              storage_prefix: loki
+              s3:
+                endpoint: s3.ap-northeast-2.amazonaws.com
+                # 리전을 비우면 GetBucketLocation 을 부르는데 IAM 이 허용하지 않는다
+                region: ap-northeast-2
+                # Pod Identity 자격 증명을 AWS SDK 로 읽는다. 정적 키 없음
+                native_aws_auth_enabled: true
+          schemaConfig:
+            configs:
+              - from: "2026-12-01"
+                store: tsdb
+                object_store: s3
+                schema: v13
+                index:
+                  prefix: index_
+                  period: 24h
+          ingester:
+            wal:
+              # WAL 은 emptyDir 이라 남지 않는다. 내려갈 때 청크를 S3 로 올린다
+              flush_on_shutdown: true
+          # 보존 기간은 버킷 수명 주기(loki/ 14일)가 정한다. compactor retention 은 쓰지 않는다
+          rulerConfig:
+            alertmanager_url: http://kube-prometheus-stack-alertmanager.monitoring.svc:9093
+            # use_thanos_objstore 이면 쓰이지 않는다. 비워 두면 차트가 버킷 루트를 가리키는 s3 설정을 넣는다
+            storage:
+              type: local
+          structuredConfig:
+            # 규칙은 S3 가 아니라 sidecar 가 ConfigMap(label loki_rule) 에서 받아 둔 파일을 읽는다
+            ruler_storage:
+              backend: local
+              local:
+                directory: /rules
+        # 테넌트(auth_enabled false 이면 fake) 디렉터리에 규칙 파일을 둔다
+        sidecar:
+          rules:
+            folder: /rules/fake
+        serviceAccount:
+          # Pod Identity 연결 대상(10-base iam.tf). 이름이 바뀌면 S3 접근이 끊긴다
+          name: loki
+        singleBinary:
+          replicas: 1
+          persistence:
+            enabled: false
+          # persistence 를 끄면 차트가 /var/loki 를 마운트하지 않는다(루트 파일시스템은 읽기 전용)
+          extraVolumes:
+            - name: data
+              emptyDir: {}
+          extraVolumeMounts:
+            - name: data
+              mountPath: /var/loki
+          # flush_on_shutdown 이 S3 업로드를 끝낼 시간
+          terminationGracePeriodSeconds: 300
+          nodeSelector:
+            role: platform
+          tolerations:
+            - { key: role, operator: Equal, value: platform, effect: NoSchedule }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+        read:
+          replicas: 0
+        write:
+          replicas: 0
+        backend:
+          replicas: 0
+        # Alloy 가 보내는 주소(loki-gateway). SPEC contracts/log-shipping.md
+        gateway:
+          replicas: 1
+          nodeSelector:
+            role: platform
+          tolerations:
+            - { key: role, operator: Equal, value: platform, effect: NoSchedule }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        chunksCache:
+          enabled: false
+        resultsCache:
+          enabled: false
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+        minio:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
