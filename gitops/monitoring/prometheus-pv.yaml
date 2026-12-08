@@ -1,0 +1,24 @@
+# Prometheus 데이터 볼륨. 10-base output prometheus_volume 이 만든 EBS 를 정적으로 붙인다. 클러스터를 지워도 볼륨은 남는다
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: prometheus-data
+  annotations:
+    # 앱을 지워도 PV 는 지우지 않는다. PVC 가 붙은 PV 는 지워지지 않아 eks.sh 가 앱 삭제를 기다리다 멈춘다(PVC 는 앱 다음에 지운다)
+    argocd.argoproj.io/sync-options: Delete=false
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  # 동적 프로비저닝을 막고 kube-prometheus-stack 의 PVC(volumeName prometheus-data)에만 붙게 한다
+  storageClassName: ""
+  csi:
+    driver: ebs.csi.aws.com
+    volumeHandle: vol-068fc5514d28e03cd
+    fsType: ext4
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - { key: topology.kubernetes.io/zone, operator: In, values: [ap-northeast-2c] }

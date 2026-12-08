@@ -1,0 +1,32 @@
+# Secrets Manager → Kubernetes Secret. 인증은 External Secrets 컨트롤러의 Pod Identity 를 쓴다 (maemusae/* 와 RDS 마스터 비밀만 읽을 수 있음)
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: aws
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: ap-northeast-2
+---
+# Grafana 관리자 계정. maemusae/grafana 는 비밀번호 문자열 그대로(JSON 아님). 값이 비어 있으면 Grafana 가 뜨지 않는다
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-admin
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: aws
+  target:
+    name: grafana-admin
+    template:
+      engineVersion: v2
+      data:
+        admin-user: admin
+        admin-password: "{{ .password }}"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: maemusae/grafana
