@@ -7,7 +7,7 @@ WatchNyang EKS 환경의 인프라와 배포 정의입니다. Argo CD는 이 레
 | `terraform/bootstrap/` | state 버킷, GitHub OIDC 공급자, INFRA plan/apply 역할. 계정마다 한 번 적용 | infra |
 | `terraform/modules/` | `network`, `rds`, `eks`, `pod-identity`, `platform`. 아래 층들이 부르는 모듈 | infra |
 | `terraform/envs/dev/10-base/` | 늘 켜 두는 층. VPC, DB 전용 서브넷, NAT 용 EIP, RDS 2개(service, ops)와 경보, RDS 이벤트 구독, Prometheus 데이터용 EBS 볼륨, S3 2개(public, private), ECR, Secrets Manager, SES, CloudTrail, 예산, Pod Identity 역할, ECR push 역할, 보안 스캔 업로드 역할 | infra |
-| `terraform/envs/dev/20-eks/` | 코어타임 층. NAT Gateway, EKS, 노드그룹 2개, 애드온, Pod Identity 연결 | infra |
+| `terraform/envs/dev/20-eks/` | 코어타임 층. NAT Gateway, EKS, 노드그룹 3개(app, ops, platform), 애드온, Pod Identity 연결 | infra |
 | `terraform/envs/dev/30-platform/` | 코어타임 층. LB Controller, External Secrets, ExternalDNS(도메인이 있을 때), Argo CD | infra |
 | `terraform/eks.sh` | 코어타임 층 올리기, 내리기, 남은 리소스 확인 | infra |
 | `gitops/` | Argo CD app-of-apps, 앱과 관측 스택 values (아직 없음) | infra |
@@ -88,7 +88,7 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 - [ ] 롤백 App 설치 범위는 "Only select repositories" 로 `INFRA-watch-nyang` 하나만 고릅니다.
 - [ ] 롤백 App 권한은 Contents 읽기·쓰기, Pull requests 읽기·쓰기, Metadata 읽기만 줍니다. Workflows, Administration, Actions, Secrets 권한은 주지 않습니다. webhook 은 끕니다.
 - [ ] `main` ruleset 의 우회 목록에는 롤백 App 하나만 넣고, 대상 브랜치는 `main` 만입니다. 사람 계정이나 다른 App 은 넣지 않습니다. 우회 범위를 넓히려면 보안팀 리뷰를 거칩니다.
-- [ ] 롤백 App private key 는 Secrets Manager `maemusae/github-rollback-app` 에 넣습니다. External Secrets 는 이 값을 `incident` namespace 의 approvals 서비스 계정이 쓰는 Secret 으로만 만듭니다. External Secrets 역할은 `maemusae/*` 를 모두 읽을 수 있으므로, 어느 namespace 에 어떤 비밀을 줄지는 gitops 의 SecretStore, ExternalSecret 에서 제한합니다.
+- [ ] 롤백 App private key 는 Secrets Manager `maemusae/github-rollback-app` 에 넣습니다. External Secrets 는 이 값을 `watchnyang` namespace 의 approvals 서비스 계정이 쓰는 Secret 으로만 만듭니다. External Secrets 역할은 `maemusae/*` 를 모두 읽을 수 있으므로, 어느 namespace 에 어떤 비밀을 줄지는 gitops 의 SecretStore, ExternalSecret 에서 제한합니다.
 - [ ] image-PR App key 는 GitHub 조직 secret 에만 두고 AWS 에는 두지 않습니다.
 - [ ] App 권한으로는 파일 단위로 막을 수 없습니다. OPS 의 approvals 봇이 merge 전에 변경이 `gitops/apps/images.yaml` 한 파일의 한 줄인지 확인하고, 아니면 merge 하지 않습니다(OPS 에서 구현 중).
 - [ ] `gitops/apps/images.yaml` 과 `.github/` 는 CODEOWNERS 에서 infra, 보안팀 담당입니다. 사람이 연 PR 은 둘 중 한 팀의 리뷰를 받습니다.
