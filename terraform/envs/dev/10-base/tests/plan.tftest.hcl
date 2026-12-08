@@ -87,13 +87,13 @@ run "no_domain" {
   }
 
   assert {
-    condition     = module.pod_identity.identities["ops-security-ingest"].namespace == "incident" && module.pod_identity.identities["ops-security-ingest"].service_account == "ops-security-ingest"
-    error_message = "스캔 수집기는 incident/ops-security-ingest"
+    condition     = module.pod_identity.identities["ops-security-ingest"].namespace == "watchnyang" && module.pod_identity.identities["ops-security-ingest"].service_account == "ops-security-ingest"
+    error_message = "스캔 수집기는 watchnyang/ops-security-ingest"
   }
 
   assert {
-    condition     = module.pod_identity.identities["ops"].namespace == "incident" && module.pod_identity.identities["ops"].service_account == "ops"
-    error_message = "OPS 앱은 incident/ops"
+    condition     = module.pod_identity.identities["ops"].namespace == "watchnyang" && module.pod_identity.identities["ops"].service_account == "ops"
+    error_message = "OPS 앱은 watchnyang/ops"
   }
 
   assert {

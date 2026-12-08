@@ -27,8 +27,8 @@ module "pod_identity" {
       loki                         = { namespace = "monitoring", service_account = "loki", policy_json = templatefile("${local.policy_dir}/loki.json.tftpl", local.policy_vars) }
       api                          = { namespace = "maemusae", service_account = "api", policy_json = templatefile("${local.policy_dir}/api.json.tftpl", local.policy_vars) }
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
-      ops-security-ingest          = { namespace = "incident", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
-      ops                          = { namespace = "incident", service_account = "ops", policy_json = templatefile("${local.policy_dir}/ops.json.tftpl", local.policy_vars) }
+      ops-security-ingest          = { namespace = "watchnyang", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
+      ops                          = { namespace = "watchnyang", service_account = "ops", policy_json = templatefile("${local.policy_dir}/ops.json.tftpl", local.policy_vars) }
     },
     var.route53_zone_id == "" ? {} : {
       external-dns = { namespace = "external-dns", service_account = "external-dns", policy_json = templatefile("${local.policy_dir}/external-dns.json.tftpl", local.policy_vars) }

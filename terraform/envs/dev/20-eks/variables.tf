@@ -35,6 +35,7 @@ variable "node_groups" {
   }))
   default = {
     app      = { az = "ap-northeast-2a" }
+    ops      = { az = "ap-northeast-2a" }
     platform = { az = "ap-northeast-2c" }
   }
 }

@@ -71,6 +71,11 @@ run "default" {
   }
 
   assert {
+    condition     = module.eks.node_groups["ops"].subnet_ids == toset(["subnet-priv-a"]) && one(module.eks.node_groups["ops"].taints) == "role=ops:NO_SCHEDULE"
+    error_message = "와치냥 ops 노드는 2a 에 따로 두고 role=ops taint 로 다른 Pod 를 막는다"
+  }
+
+  assert {
     condition     = module.eks.addons == tolist(["aws-ebs-csi-driver", "coredns", "eks-pod-identity-agent", "kube-proxy", "vpc-cni"])
     error_message = "EKS 애드온 5개"
   }

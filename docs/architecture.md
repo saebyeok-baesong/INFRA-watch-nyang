@@ -47,7 +47,7 @@ terraform/
 | §4.1 LB Controller, External Secrets, ExternalDNS, Argo CD | 30-platform | `modules/platform/main.tf` `helm_release.*` |
 | §4.1 나머지 (kube-bench, Alloy, Loki, Grafana, Prometheus, Alertmanager, kube-state-metrics, metrics-server, node-exporter) | gitops 예정 | Argo CD 가 설치한다. Loki 의 IAM 역할만 10-base |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
-| §4.3 incident 네임스페이스 | gitops 예정 | |
+| §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
 | §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 incident, security DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
 | 문서에 없음. RDS 이벤트 알림 | 10-base | `aws_db_event_subscription.rds` → `aws_sns_topic.alerts` |
 | 문서에 없음. 경보 Discord 전달 | 10-base | `aws_lambda_function.discord_alerts` (코드 `terraform/lambda/discord-alerts/main.py`), `aws_sns_topic_subscription.alerts_discord`, `aws_cloudwatch_log_group.discord_alerts`. 정책은 `iam/policies/discord-alerts.json.tftpl` |
@@ -93,12 +93,12 @@ terraform/
 | `api` | `maemusae/api` | public 버킷 전체와 private 버킷 `mms/` 읽기, 쓰기, 삭제 |
 | `ebs-csi` | `kube-system/ebs-csi-controller-sa` | `AmazonEBSCSIDriverPolicy` |
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |
-| `ops-security-ingest` | `incident/ops-security-ingest` | private 버킷 `security-scans/` 목록과 객체 읽기, ops DB 에 `security_app` 으로 IAM 접속 |
-| `ops` | `incident/ops` | ops DB 에 `incident_app` 으로 IAM 접속 |
+| `ops-security-ingest` | `watchnyang/ops-security-ingest` | private 버킷 `security-scans/` 목록과 객체 읽기, ops DB 에 `security_app` 으로 IAM 접속 |
+| `ops` | `watchnyang/ops` | ops DB 에 `incident_app` 으로 IAM 접속 |
 
 ## 보안 스캔 업로드
 
-SERVICE, OPS, INFRA 의 CI 가 스캔 결과 JSON 을 `maemusae-private-<계정 ID>` 버킷의 `security-scans/` 아래에 올리고, incident namespace 의 `ops-security-ingest` 가 읽습니다. 이 이름과 키 형식은 OPS, SPEC 과 맞춘 계약입니다.
+SERVICE, OPS, INFRA 의 CI 가 스캔 결과 JSON 을 `maemusae-private-<계정 ID>` 버킷의 `security-scans/` 아래에 올리고, watchnyang namespace 의 `ops-security-ingest` 가 읽습니다. 이 이름과 키 형식은 OPS, SPEC 과 맞춘 계약입니다.
 
 - 객체 키는 `security-scans/<저장소>/<도구>/<YYYY-MM-DD>/<github_run_id>.json` 입니다. `<저장소>` 는 `SERVICE-watch-nyang`, `OPS-watch-nyang`, `INFRA-watch-nyang` 중 하나입니다.
 - 저장소마다 역할 `maemusae-gha-scan-<저장소 이름 소문자>` 가 있고, 자기 `security-scans/<저장소>/*` 아래에만 `s3:PutObject` 할 수 있습니다. 다른 저장소의 결과를 덮어쓰거나 읽지 못합니다.
@@ -204,7 +204,7 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개이고, 소유자는 로그인 역할 `incident_app`, `security_app` 입니다. 두 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `incident/ops` 는 `incident_app`, `incident/ops-security-ingest` 는 `security_app` 에만 `rds-db:connect` 가 있습니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
+RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개이고, 소유자는 로그인 역할 `incident_app`, `security_app` 입니다. 두 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `watchnyang/ops` 는 `incident_app`, `watchnyang/ops-security-ingest` 는 `security_app` 에만 `rds-db:connect` 가 있습니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 platform 노드의 일회용 psql Pod 로 실행합니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -309,4 +309,4 @@ PII 키는 SERVICE `backend` 에서 `uv run python -m app.crypto.keygen` 으로 
 | S3 | public, private 2개. 공개 업로드는 public, 나머지는 private 의 접두사로 나눈다. 위 "S3 버킷" | 접두사마다 다른 암호화 키나 복제가 필요해지면 버킷을 나눈다 |
 | 노드 접속 | SSH 키와 22 포트 없이 SSM Session Manager 로만 들어간다. 노드 역할에 `AmazonSSMManagedInstanceCore` 를 붙였다 | - |
 | Prometheus 데이터 | 10-base 의 상시 EBS(2c, 20GiB)에 남겨 날짜를 넘어 지표를 비교한다. Alertmanager silence 와 Grafana 에서 손으로 고친 내용은 여전히 매일 사라진다. 대시보드는 gitops 코드로 관리한다 | 보존 기간이 늘어 20GiB 가 모자라면 `prometheus_volume.size_gib` 를 늘린다 |
-| incident 배치 (보류) | 첫 클러스터를 올린 뒤 platform 노드의 메모리 여유를 잰다. 여유가 있으면 `incident` namespace 를 platform 노드(2c)로 옮겨 app 노드가 죽어도 장애 대응 봇이 살아 있게 한다. NAT 가 2a 에 있어 2a 전체 장애에는 도움이 되지 않는다. Terraform 변경은 없다 | 첫 클러스터 기동 뒤 측정값으로 정한다 |
+| 와치냥 배치 | 와치냥(OPS, Redis, LiteLLM, 와치냥 Web)은 `watchnyang` namespace 로 ops 노드(t4g.large, 2a, `role=ops` taint)에 따로 둔다. 매무새 app 노드가 죽어도 장애 대응 봇이 살아 있다. 관측 스택은 platform 노드에 둔다. NAT 가 2a 에 있어 2a 전체 장애에는 도움이 되지 않는다 | 코어타임 EC2 가 2대에서 3대로 는다 |
