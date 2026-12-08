@@ -1,4 +1,4 @@
-# 노드마다 매무새 Pod 로그 파일과 OPS(incident namespace) Pod 로그 파일을 읽어 Loki 로 보낸다. 계약은 SPEC contracts/log-shipping.md
+# 노드마다 매무새 Pod 로그 파일과 OPS(watchnyang namespace) Pod 로그 파일을 읽어 Loki 로 보낸다. 계약은 SPEC contracts/log-shipping.md
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,9 +23,9 @@ spec:
               discovery.kubernetes "pods" {
                 role = "pod"
                 namespaces {
-                  // incident: OPS api, worker, approvals 의 인프라 이벤트 로그(logger=ops.event, event_name 은 inf. 접두)
-                  // 와치냥을 다른 클러스터로 옮기면(adr 0002 2단계) incident 는 그쪽 수집기가 모은다
-                  names = ["maemusae", "incident"]
+                  // watchnyang: OPS api, worker, approvals 의 인프라 이벤트 로그(logger=ops.event, event_name 은 inf. 접두)
+                  // 와치냥을 다른 클러스터로 옮기면(adr 0002 2단계) watchnyang 은 그쪽 수집기가 모은다
+                  names = ["maemusae", "watchnyang"]
                 }
                 selectors {
                   role  = "pod"
@@ -77,9 +77,9 @@ spec:
               }
         controller:
           type: daemonset
+          # 노드그룹(app, ops, platform)마다 role taint 가 있다. OPS 는 ops 노드에 뜬다
           tolerations:
-            - { key: role, operator: Equal, value: app, effect: NoSchedule }
-            - { key: role, operator: Equal, value: platform, effect: NoSchedule }
+            - { key: role, operator: Exists, effect: NoSchedule }
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
