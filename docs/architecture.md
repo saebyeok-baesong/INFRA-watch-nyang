@@ -51,12 +51,13 @@ terraform/
 | §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 incident, security DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
 | 문서에 없음. RDS 이벤트 알림 | 10-base | `aws_db_event_subscription.rds` → `aws_sns_topic.alerts` |
 | 문서에 없음. 경보 Discord 전달 | 10-base | `aws_lambda_function.discord_alerts` (코드 `terraform/lambda/discord-alerts/main.py`), `aws_sns_topic_subscription.alerts_discord`, `aws_cloudwatch_log_group.discord_alerts`. 정책은 `iam/policies/discord-alerts.json.tftpl` |
+| 문서에 없음. 클러스터 전체 장애 감지 | 10-base | `envs/dev/10-base/probe.tf`. EventBridge Scheduler 가 평일 KST 5분마다 `aws_lambda_function.coretime_probe` (코드 `terraform/lambda/coretime-probe/main.py`)를 부르고, 함수는 코어타임 창(변수 `coretime_probe`, 14:10~17:25)에만 `https://<ses_domain>/`, `/api/auth/terms` 를 열어 지표 `WatchNyang/Probe Healthy` 를 남긴다. `aws_cloudwatch_metric_alarm.coretime_probe` 가 10분 연속 실패에 `aws_sns_topic.alerts` 로 보낸다. 정책은 `iam/policies/coretime-probe*.json.tftpl`. 와치냥이 클러스터 안에 있어 클러스터가 멈추면 알리지 못하는 부분을 메운다 |
 | 문서에 없음. Prometheus 데이터 볼륨 | 10-base | `aws_ebs_volume.prometheus` (변수 `prometheus_volume`). 붙이는 PV 는 gitops 예정 |
 | §5.2 S3 uploads, loki 와 문서에 없는 security-scans (퍼블릭 차단, SSE, 수명 주기) | 10-base | `aws_s3_bucket.this` public, private 2개, `..._public_access_block`, `..._server_side_encryption_configuration`, `aws_s3_bucket_policy.public`, `aws_s3_bucket_lifecycle_configuration.private` (접두사표 `local.private_prefixes`). 아래 "S3 버킷" |
 | §6 ECR 3개(web, api, ops) + 수명 주기 | 10-base | `envs/dev/10-base/services.tf` `aws_ecr_repository.this`, `aws_ecr_lifecycle_policy.this` (변수 `ecr_repositories`) |
 | §6 Secrets Manager | 10-base | `aws_secretsmanager_secret.app` (`maemusae/api`, `maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`). DB 접속 정보는 RDS 가 만드는 마스터 비밀 2개 |
 | §6 SES + DKIM 레코드 | 10-base | `aws_sesv2_email_identity.report`, `aws_route53_record.ses_dkim`. 도메인이 있을 때만 |
-| §6 CloudWatch 경보 | 10-base | `modules/rds/main.tf` `aws_cloudwatch_metric_alarm.this` (DB 마다 CPU, 남은 저장 공간, 연결 수), `aws_sns_topic.alerts` |
+| §6 CloudWatch 경보 | 10-base | `modules/rds/main.tf` `aws_cloudwatch_metric_alarm.this` (DB 마다 CPU 80%, 남은 저장 공간 2GiB, 연결 수 70. db.t4g.micro 의 max_connections 가 79 라 연결 기준은 그보다 낮게 둔다), `aws_sns_topic.alerts` |
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |
 | §6 Budgets 50/70/100% | 10-base | `aws_budgets_budget.monthly` |
 | §6 Route53 영역 | 10-base | 변수 `route53_zone_id`. 비어 있으면 ExternalDNS 와 DKIM 레코드를 만들지 않는다 |

@@ -27,7 +27,11 @@ def rds_event(m):
 
 
 def alarm(m):
-    return f"**{m['NewStateValue']}** {m['AlarmName']}\n{m['NewStateReason']}"
+    # 설명이 있는 경보(코어타임 외부 점검 등)는 무엇을 확인할지가 설명에 있어 함께 보낸다
+    text = f"**{m['NewStateValue']}** {m['AlarmName']}\n{m['NewStateReason']}"
+    if m.get("AlarmDescription"):
+        text += f"\n{m['AlarmDescription']}"
+    return text
 
 
 SHAPES = (("Event ID", rds_event), ("AlarmName", alarm))

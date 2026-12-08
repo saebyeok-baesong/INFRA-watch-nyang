@@ -95,7 +95,7 @@ variable "rds_backup_retention_days" {
 }
 
 variable "rds_alarm_thresholds" {
-  description = "RDS CloudWatch 경보 기준. db.t4g.micro 의 max_connections 는 100 남짓이다"
+  description = "RDS CloudWatch 경보 기준. db.t4g.micro 의 max_connections 는 79 라 연결 기준은 그보다 낮아야 울린다"
   type = object({
     cpu_percent      = number
     free_storage_gib = number
@@ -104,7 +104,12 @@ variable "rds_alarm_thresholds" {
   default = {
     cpu_percent      = 80
     free_storage_gib = 2
-    connections      = 80
+    connections      = 70
+  }
+
+  validation {
+    condition     = var.rds_alarm_thresholds.connections < 79
+    error_message = "연결 경보 기준은 db.t4g.micro 의 max_connections(79) 보다 낮아야 한다. 같거나 크면 경보가 울리지 않는다."
   }
 }
 
@@ -215,4 +220,29 @@ variable "eks_sweep_repository" {
   description = "eks.yml 이 있는 저장소 (owner/repo). EventBridge 가 이 저장소의 sweep 을 정시에 부른다"
   type        = string
   default     = "saebyeok-baesong/INFRA-watch-nyang"
+}
+
+variable "coretime_probe" {
+  description = "코어타임에 클러스터 밖에서 서비스 주소를 여는 점검. paths 는 ses_domain 뒤에 붙는다. 창은 eks.sh 의 UP_AT(13:40)+올리기와 앱 배포(약 20분) 뒤부터 CORE_END(17:30) 전까지(KST, 평일)"
+  type = object({
+    paths        = list(string)
+    window_start = string
+    window_end   = string
+  })
+  default = {
+    # / 는 Traefik 과 web, /api/auth/terms 는 api 와 service DB 까지 지난다
+    paths        = ["/", "/api/auth/terms"]
+    window_start = "14:10"
+    window_end   = "17:25"
+  }
+
+  validation {
+    condition     = length(var.coretime_probe.paths) > 0 && alltrue([for p in var.coretime_probe.paths : startswith(p, "/")])
+    error_message = "paths 는 / 로 시작하는 경로 하나 이상."
+  }
+
+  validation {
+    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.coretime_probe.window_start)) && can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.coretime_probe.window_end)) && try(tonumber(replace(var.coretime_probe.window_start, ":", "")) < tonumber(replace(var.coretime_probe.window_end, ":", "")), false)
+    error_message = "창은 HH:MM 이고 시작이 끝보다 앞이어야 한다."
+  }
 }

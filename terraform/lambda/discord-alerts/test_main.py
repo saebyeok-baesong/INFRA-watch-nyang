@@ -37,6 +37,10 @@ assert "dbinstance:id=maemusae-ops" in sent[-1], "rds message keeps the console 
 main.handler(sns(json.dumps({"AlarmName": "maemusae-ops-cpu", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed"})), None)
 assert sent[-1] == "**ALARM** maemusae-ops-cpu\nThreshold Crossed", sent[-1]
 
+main.handler(sns(json.dumps({"AlarmName": "maemusae-coretime-probe", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed",
+                             "AlarmDescription": "watchnyang.click 이 밖에서 열리지 않는다"})), None)
+assert sent[-1] == "**ALARM** maemusae-coretime-probe\nThreshold Crossed\nwatchnyang.click 이 밖에서 열리지 않는다", sent[-1]
+
 main.handler(sns("plain text"), None)
 main.handler(sns('["json", "but not a known shape"]'), None)
 assert sent[-2:] == ["plain text", '["json", "but not a known shape"]'], sent[-2:]

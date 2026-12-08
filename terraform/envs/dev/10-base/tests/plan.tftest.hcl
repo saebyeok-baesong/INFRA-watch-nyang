@@ -52,6 +52,11 @@ run "no_domain" {
   }
 
   assert {
+    condition     = length(aws_lambda_function.coretime_probe) == 0 && length(aws_scheduler_schedule.coretime_probe) == 0 && length(aws_cloudwatch_metric_alarm.coretime_probe) == 0
+    error_message = "ses_domain 이 비면 열어 볼 주소가 없어 코어타임 점검을 만들지 않는다"
+  }
+
+  assert {
     condition     = aws_s3_bucket.this["public"].bucket == "maemusae-public-123456789012" && aws_s3_bucket.this["private"].bucket == "maemusae-private-123456789012" && alltrue([for b in aws_s3_bucket.this : !b.force_destroy])
     error_message = "버킷은 public, private 2개이고 객체가 있으면 지우지 않는다"
   }
@@ -292,6 +297,26 @@ run "with_domain" {
     condition     = length(aws_sesv2_email_identity.report) == 1 && length(aws_route53_record.ses_dkim) == 3 && length(aws_acm_certificate_validation.this) == 1
     error_message = "ses_domain 과 영역이 있으면 SES 도메인, DKIM 레코드 3개, 인증서"
   }
+
+  assert {
+    condition     = jsondecode(aws_lambda_function.coretime_probe[0].environment[0].variables.URLS) == ["https://example.com/", "https://example.com/api/auth/terms"]
+    error_message = "코어타임 점검은 web(/)과 api+DB(/api/auth/terms)를 연다"
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.coretime_probe[0].schedule_expression_timezone == "Asia/Seoul" && aws_lambda_function.coretime_probe[0].environment[0].variables.WINDOW_START == "14:10" && aws_lambda_function.coretime_probe[0].environment[0].variables.WINDOW_END == "17:25"
+    error_message = "점검은 KST 평일 14:10 부터 17:25 전까지"
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.coretime_probe[0].treat_missing_data == "notBreaching" &&
+      aws_cloudwatch_metric_alarm.coretime_probe[0].evaluation_periods == 2 &&
+      length(aws_cloudwatch_metric_alarm.coretime_probe[0].alarm_actions) == 1 &&
+      length(aws_cloudwatch_metric_alarm.coretime_probe[0].ok_actions) == 1
+    )
+    error_message = "점검 경보는 10분 연속 실패에만 울리고, 코어타임 밖 빈 지표는 정상으로 보며, 울림과 회복을 alerts 주제로 보낸다"
+  }
 }
 
 run "trim_lists" {
@@ -316,4 +341,14 @@ run "ops_db_required" {
   }
 
   expect_failures = [var.databases]
+}
+
+run "rds_connections_below_max" {
+  command = plan
+
+  variables {
+    rds_alarm_thresholds = { cpu_percent = 80, free_storage_gib = 2, connections = 80 }
+  }
+
+  expect_failures = [var.rds_alarm_thresholds]
 }
