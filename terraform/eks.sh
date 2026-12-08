@@ -20,7 +20,7 @@ HOLD_MAX="${HOLD_MAX:-22:00}"
 usage() {
   cat >&2 <<'USAGE'
 usage:
-  eks.sh up                 ops DB 시작 -> 20-eks apply -> 노드 Ready -> 30-platform apply
+  eks.sh up                 (평일만) ops DB 시작 -> 20-eks apply -> 노드 Ready -> 30-platform apply
   eks.sh down               Argo CD 앱 삭제 -> LoadBalancer, PVC, ExternalDNS 레코드 정리 -> 30-platform, 20-eks destroy -> ops DB 정지 -> leftovers
   eks.sh drain              KUBECONFIG 클러스터에서 down 의 클러스터 안 정리만 한다
   eks.sh leftovers          코어타임 층 리소스가 남았는지 확인한다 (남으면 exit 1)
@@ -105,6 +105,7 @@ kubeconfig() {
 
 up() {
   local start=$SECONDS
+  (($(TZ=Asia/Seoul date +%u) <= 5)) || die "weekend: core time is weekdays only"
   ops_db_up
   tf_init "$EKS"
   terraform -chdir="$EKS" apply -input=false -auto-approve -lock-timeout=5m -var "caller_cidr=$(caller_cidr)"

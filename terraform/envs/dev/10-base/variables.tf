@@ -210,3 +210,9 @@ variable "route53_zone_id" {
   type        = string
   default     = "Z09189762Q0STGW9W606H"
 }
+
+variable "eks_sweep_repository" {
+  description = "eks.yml 이 있는 저장소 (owner/repo). EventBridge 가 이 저장소의 sweep 을 정시에 부른다"
+  type        = string
+  default     = "saebyeok-baesong/INFRA-watch-nyang"
+}
