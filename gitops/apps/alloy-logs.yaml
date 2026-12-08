@@ -1,4 +1,4 @@
-# 노드마다 매무새 Pod 로그 파일을 읽어 Loki 로 보낸다. 계약은 SPEC contracts/log-shipping.md
+# 노드마다 매무새 Pod 로그 파일과 OPS(incident namespace) Pod 로그 파일을 읽어 Loki 로 보낸다. 계약은 SPEC contracts/log-shipping.md
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,7 +23,9 @@ spec:
               discovery.kubernetes "pods" {
                 role = "pod"
                 namespaces {
-                  names = ["maemusae"]
+                  // incident: OPS api, worker, approvals 의 인프라 이벤트 로그(logger=ops.event, event_name 은 inf. 접두)
+                  // 와치냥을 다른 클러스터로 옮기면(adr 0002 2단계) incident 는 그쪽 수집기가 모은다
+                  names = ["maemusae", "incident"]
                 }
                 selectors {
                   role  = "pod"

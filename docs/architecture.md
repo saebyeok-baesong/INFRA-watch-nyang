@@ -263,7 +263,7 @@ psycopg.connect(host=host, dbname="incident", user="incident_app", password=toke
 | Pod 로그, Pod 이벤트(`job="kube-events"`) | `http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push` | Loki Helm 릴리스 이름 `loki`, gateway 켬, `auth_enabled: false`. OPS 는 테넌트 헤더를 보내지 않는다 |
 | 지표(api `/metrics`, kube-state-metrics, `api-ready` 탐침) | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write` | 릴리스 이름 `kube-prometheus-stack`, `prometheus.prometheusSpec.enableRemoteWriteReceiver: true`, kube-state-metrics ServiceMonitor 끔(Alloy 가 `job="kube-state-metrics"` 로 이미 보낸다) |
 
-모든 로그와 지표에 `cluster="maemusae"` 가 붙는다. 로그는 `maemusae` namespace 만 모은다. 와치냥을 다른 클러스터로 옮기면 두 주소만 내부 NLB 로 바꾼다.
+모든 로그와 지표에 `cluster="maemusae"` 가 붙는다. 로그는 `maemusae` namespace(매무새 api, web)와 `incident` namespace(OPS 인프라 이벤트 로그, `event_name` 은 `inf.` 접두)를 모은다. Pod 이벤트와 지표는 지금처럼 `maemusae` 만 모은다. 와치냥을 다른 클러스터로 옮기면 두 주소만 내부 NLB 로 바꾼다.
 
 ## gitops 매무새 앱
 
