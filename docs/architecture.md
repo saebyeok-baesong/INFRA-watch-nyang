@@ -94,7 +94,7 @@ terraform/
 | `ebs-csi` | `kube-system/ebs-csi-controller-sa` | `AmazonEBSCSIDriverPolicy` |
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |
 | `ops-security-ingest` | `watchnyang/ops-security-ingest` | private 버킷 `security-scans/` 목록과 객체 읽기, ops DB 에 `security_app` 으로 IAM 접속 |
-| `ops` | `watchnyang/ops` | ops DB 에 `incident_app` 으로 IAM 접속 |
+| `ops` | `watchnyang/ops` | ops DB 에 `incident_app`, `security_app` 으로 IAM 접속. api 는 kube-bench 결과를 security DB 에 쓰고, worker 는 매일 security DB 를 읽어 보안 보고를 올린다 |
 
 ## 보안 스캔 업로드
 
@@ -204,7 +204,7 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개이고, 소유자는 로그인 역할 `incident_app`, `security_app` 입니다. 두 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `watchnyang/ops` 는 `incident_app`, `watchnyang/ops-security-ingest` 는 `security_app` 에만 `rds-db:connect` 가 있습니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
+RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개이고, 소유자는 로그인 역할 `incident_app`, `security_app` 입니다. 두 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `watchnyang/ops`(api, worker)는 `incident_app`, `security_app` 둘 다, `watchnyang/ops-security-ingest` 는 `security_app` 에만 `rds-db:connect` 가 있습니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 platform 노드의 일회용 psql Pod 로 실행합니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -305,7 +305,7 @@ PII 키는 SERVICE `backend` 에서 `uv run python -m app.crypto.keygen` 으로 
 | RDS 이벤트 | DB 2개의 availability, failover, failure, low storage, maintenance, notification, recovery 이벤트를 CloudWatch 경보와 같은 alerts 주제로 보낸다. 같은 계정 RDS 는 주제 기본 정책으로 게시할 수 있어 주제 정책을 두지 않는다 | 주제를 암호화하거나 다른 계정 RDS 를 받을 때 주제 정책을 더한다 |
 | 경보 알림 | alerts 주제를 메일과 Discord 로 함께 받는다. Lambda(Python 3.13, arm64)가 RDS 이벤트와 CloudWatch 경보를 한 줄 요약으로 바꿔 웹훅에 보낸다. 웹훅 URL 은 `maemusae/discord-alerts-webhook` 에 두고 실행 중에 읽는다. 매일 ops 를 끄고 켜는 RDS-EVENT-0087(정지), RDS-EVENT-0088(시작)은 Discord 로 보내지 않고, 정지 7일을 넘겨 스스로 켜진 RDS-EVENT-0154 는 보낸다 | 메일도 매일 정지, 시작 이벤트를 받는다. 시끄러우면 메일 구독에 필터 정책을 더한다 |
 | RDS 대수 | service, ops 2개. OPS 의 incident, security 는 ops 안의 DB 두 개다. ops 는 `eks.sh` 가 코어타임에만 켠다. 서울 단가 db.t4g.micro $0.025/h, gp3 $0.131/GB-월 기준 20GB 면 상시 월 약 $20.9, 코어타임(평일 22일 x 4시간)이면 월 약 $4.8 이다. 정지 중에도 저장 공간 요금은 나간다. service 는 SERVICE 앱이 늘 쓰므로 상시다 | OPS 가 코어타임 밖에도 DB 를 써야 하면 `eks.sh` 의 ops 정지를 뺀다 |
-| ops DB 인증 | `incident_app`, `security_app` 은 비밀번호 없이 IAM DB 인증으로만 접속한다. Pod Identity 역할마다 자기 DB 사용자 하나에만 `rds-db:connect` 가 있다. 역할과 DB 는 `terraform/sql/ops-db-roles.sql` 로 만든다 | 다른 앱이 ops 에 붙을 때 역할과 정책을 같은 방식으로 더한다 |
+| ops DB 인증 | `incident_app`, `security_app` 은 비밀번호 없이 IAM DB 인증으로만 접속한다. Pod Identity 역할마다 쓰는 DB 사용자에만 `rds-db:connect` 가 있다. ops(api, worker)는 두 DB 를 다 써서 둘 다, 수집 CronJob 은 `security_app` 하나다. 역할과 DB 는 `terraform/sql/ops-db-roles.sql` 로 만든다 | 다른 앱이 ops 에 붙을 때 역할과 정책을 같은 방식으로 더한다 |
 | S3 | public, private 2개. 공개 업로드는 public, 나머지는 private 의 접두사로 나눈다. 위 "S3 버킷" | 접두사마다 다른 암호화 키나 복제가 필요해지면 버킷을 나눈다 |
 | 노드 접속 | SSH 키와 22 포트 없이 SSM Session Manager 로만 들어간다. 노드 역할에 `AmazonSSMManagedInstanceCore` 를 붙였다 | - |
 | Prometheus 데이터 | 10-base 의 상시 EBS(2c, 20GiB)에 남겨 날짜를 넘어 지표를 비교한다. Alertmanager silence 와 Grafana 에서 손으로 고친 내용은 여전히 매일 사라진다. 대시보드는 gitops 코드로 관리한다 | 보존 기간이 늘어 20GiB 가 모자라면 `prometheus_volume.size_gib` 를 늘린다 |
