@@ -55,7 +55,7 @@ terraform/
 | 문서에 없음. Prometheus 데이터 볼륨 | 10-base | `aws_ebs_volume.prometheus` (변수 `prometheus_volume`). 붙이는 PV 는 gitops 예정 |
 | §5.2 S3 uploads, loki 와 문서에 없는 security-scans (퍼블릭 차단, SSE, 수명 주기) | 10-base | `aws_s3_bucket.this` public, private 2개, `..._public_access_block`, `..._server_side_encryption_configuration`, `aws_s3_bucket_policy.public`, `aws_s3_bucket_lifecycle_configuration.private` (접두사표 `local.private_prefixes`). 아래 "S3 버킷" |
 | §6 ECR 3개(web, api, ops) + 수명 주기 | 10-base | `envs/dev/10-base/services.tf` `aws_ecr_repository.this`, `aws_ecr_lifecycle_policy.this` (변수 `ecr_repositories`) |
-| §6 Secrets Manager | 10-base | `aws_secretsmanager_secret.app` (`maemusae/api`, `maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`). DB 접속 정보는 RDS 가 만드는 마스터 비밀 2개 |
+| §6 Secrets Manager | 10-base | `aws_secretsmanager_secret.app` (`maemusae/api`, `maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/grafana`). DB 접속 정보는 RDS 가 만드는 마스터 비밀 2개 |
 | §6 SES + DKIM 레코드 | 10-base | `aws_sesv2_email_identity.report`, `aws_route53_record.ses_dkim`. 도메인이 있을 때만 |
 | §6 CloudWatch 경보 | 10-base | `modules/rds/main.tf` `aws_cloudwatch_metric_alarm.this` (DB 마다 CPU 80%, 남은 저장 공간 2GiB, 연결 수 70. db.t4g.micro 의 max_connections 가 79 라 연결 기준은 그보다 낮게 둔다), `aws_sns_topic.alerts` |
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |

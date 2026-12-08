@@ -1,0 +1,27 @@
+# 관측 스택의 Helm 차트 밖 리소스(Prometheus PV, Grafana 관리자 비밀). Loki 경보 규칙(#24)도 여기에 둔다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    # Grafana 와 Prometheus 가 뜨기 전에 비밀과 PV 를 만든다
+    argocd.argoproj.io/sync-wave: "-1"
+  # eks.sh down 이 Application 을 지울 때 리소스까지 지워지게 한다
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+    targetRevision: main
+    path: gitops/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

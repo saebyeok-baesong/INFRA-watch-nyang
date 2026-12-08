@@ -10,7 +10,7 @@ WatchNyang EKS 환경의 인프라와 배포 정의입니다. Argo CD는 이 레
 | `terraform/envs/dev/20-eks/` | 코어타임 층. NAT Gateway, EKS, 노드그룹 3개(app, ops, platform), 애드온, Pod Identity 연결 | infra |
 | `terraform/envs/dev/30-platform/` | 코어타임 층. LB Controller, External Secrets, ExternalDNS(도메인이 있을 때), Argo CD | infra |
 | `terraform/eks.sh` | 코어타임 층 올리기, 내리기, 남은 리소스 확인 | infra |
-| `gitops/` | Argo CD app-of-apps, 앱과 관측 스택 values (아직 없음) | infra |
+| `gitops/` | Argo CD app-of-apps, 앱과 관측 스택(kube-prometheus-stack, Loki, Alloy) | infra |
 | `gitops/security/` | 보안 정책, kube-bench, NetworkPolicy (아직 없음) | security |
 | `iam/policies/` | Terraform 이 읽는 IAM 정책 문서 | security, infra |
 
@@ -45,11 +45,12 @@ export TF_VAR_alert_email=<예산 알림, RDS 경보와 이벤트를 받을 메�
 	terraform -chdir=terraform/envs/dev/10-base apply
 	```
 
-4. Secrets Manager 비밀에 값을 넣습니다. 10-base 는 빈 비밀(`maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`)만 만들고, 값은 state 에 남지 않게 CLI 로 넣습니다. `maemusae/discord` 에는 봇 토큰만 넣습니다. 승인 역할 ID 는 비밀이 아니라 OPS 설정입니다. `maemusae/github-rollback-app` 에는 롤백 App 의 private key 를 넣습니다(아래 GitHub 설정). `maemusae/discord-alerts-webhook` 에는 경보 채널의 웹훅 URL 만 문자열로 넣습니다. alerts 주제를 구독한 Lambda 가 읽어 RDS 경보와 이벤트를 Discord 로 보냅니다.
+4. Secrets Manager 비밀에 값을 넣습니다. 10-base 는 빈 비밀(`maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/grafana`)만 만들고, 값은 state 에 남지 않게 CLI 로 넣습니다. `maemusae/discord` 에는 봇 토큰만 넣습니다. 승인 역할 ID 는 비밀이 아니라 OPS 설정입니다. `maemusae/github-rollback-app` 에는 롤백 App 의 private key 를 넣습니다(아래 GitHub 설정). `maemusae/discord-alerts-webhook` 에는 경보 채널의 웹훅 URL 만 문자열로 넣습니다. alerts 주제를 구독한 Lambda 가 읽어 RDS 경보와 이벤트를 Discord 로 보냅니다. `maemusae/grafana` 에는 Grafana 관리자(admin) 비밀번호만 문자열로 넣습니다. 값이 없으면 Grafana 가 뜨지 않습니다.
 
 	```sh
 	aws secretsmanager put-secret-value --secret-id maemusae/openai --secret-string '<OpenAI 키 문자열. JSON 아님>'
 	aws secretsmanager put-secret-value --secret-id maemusae/discord-alerts-webhook --secret-string 'https://discord.com/api/webhooks/<id>/<token>'
+	aws secretsmanager put-secret-value --secret-id maemusae/grafana --secret-string "$(openssl rand -base64 24)"
 	```
 
 	`maemusae/smtp` 에는 SES SMTP 아이디와 비밀번호를 JSON 으로 넣습니다. 10-base 가 만든 IAM 사용자 `maemusae-ses-smtp` 의 액세스 키로 만들고, 키는 화면에 띄우지 않습니다. SES 가 샌드박스인 동안은 SES 에서 인증한 주소로만 메일이 갑니다.
