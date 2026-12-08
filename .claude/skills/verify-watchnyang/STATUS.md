@@ -31,7 +31,7 @@
 - OpenAI 키. 없으면 AI 분석은 503 이고 Argo CD `maemusae` 는 Degraded 다
 - SES SMTP 연결과 샌드박스 해제. 없으면 회원가입 인증 메일이 안 나간다
 - 예산 알림 이메일 연락처가 미확인이다
-- RDS 연결 수 경보 기준이 80 인데 `max_connections` 가 79 라 울리지 않는다
+- RDS 연결 수 경보 기준을 70 으로 낮춤(`max_connections` 79). 10-base apply 전까지는 80 이라 울리지 않는다
 - 앱이 DB 마스터 계정을 쓴다. 앱 전용 계정으로 바꾼다
 - Terraform apply 역할 권한 줄이기 #2, Config 와 Security Hub 결정 #4
 
