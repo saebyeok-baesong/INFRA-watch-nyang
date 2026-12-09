@@ -1,6 +1,6 @@
 # 앱 이름: 저장소@sha256:digest (SPEC contracts/images-yaml.md). 각 앱 레포 CI 가 PR 로 자기 줄을 고친다
 # 앱 줄 사이 빈 줄은 지우지 않는다. 동시에 열린 두 PR 이 충돌 없이 합쳐진다
 
-web: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/web@sha256:ec3370e57d14e844f6e3b1e4ff79c0503a9879a265721f5285b6bdc7726c5269
+web: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/web@sha256:f3611e38d2818c46b9cd478a42c0202b8ab3f8bb367ddd2b9ef08c5cfaff584f
 
-api: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/api@sha256:1e38174d782ba27a4a88e613a0d8a8d7d5727a119f83cb1cd370830a649e8878
+api: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/api@sha256:3e12415cc57aca36edd48924a79554be024d215528797fd3884454c9d6f572e5
