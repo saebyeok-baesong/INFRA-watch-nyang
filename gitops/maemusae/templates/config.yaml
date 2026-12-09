@@ -27,3 +27,4 @@ data:
   STORAGE_PRIVATE_BUCKET: maemusae-private-646170419715
   STORAGE_S3_REGION: ap-northeast-2
   STORAGE_PUBLIC_BASE_URL: https://maemusae-public-646170419715.s3.ap-northeast-2.amazonaws.com
+{{- .Files.Get "app-config.yaml" | nindent 2 }}

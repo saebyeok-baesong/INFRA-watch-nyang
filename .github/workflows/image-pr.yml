@@ -1,0 +1,28 @@
+name: image-pr
+on:
+  pull_request_target:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  image-pr-guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - if: github.event.pull_request.user.login != vars.IMAGE_PR_APP_BOT || vars.IMAGE_PR_APP_BOT == ''
+        run: echo "이미지 PR App 이 연 PR 이 아니다"
+      - if: github.event.pull_request.user.login == vars.IMAGE_PR_APP_BOT && vars.IMAGE_PR_APP_BOT != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - if: github.event.pull_request.user.login == vars.IMAGE_PR_APP_BOT && vars.IMAGE_PR_APP_BOT != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch -q origin "pull/$NUMBER/head"
+          python3 .github/scripts/image_pr_guard.py "$BASE" "$HEAD" "$BRANCH"
