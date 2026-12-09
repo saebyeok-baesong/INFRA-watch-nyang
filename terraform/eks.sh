@@ -26,6 +26,7 @@ usage:
   eks.sh leftovers          코어타임 층 리소스가 남았는지 확인한다 (남으면 exit 1)
   eks.sh sweep              코어타임 밖이고 코어타임 층이나 켜진 ops DB 가 남아 있으면 down (몇 번 돌아도 같은 상태로 수렴)
   eks.sh keep-up <요일1-7> <HH:MM> <YYYY-MM-DD> [hold]   지금 클러스터를 유지할 시간인지 (0 = 유지)
+  eks.sh connect argocd|grafana|db-service|db-ops   비밀번호를 클립보드에 넣고 포트포워딩을 연다 (Ctrl-C 로 닫는다)
 USAGE
   exit 2
 }
@@ -258,6 +259,47 @@ sweep() {
   fi
 }
 
+secret_to_clipboard() {
+  if command -v pbcopy >/dev/null; then
+    tr -d '\n' | pbcopy
+    log "password copied to clipboard"
+  else
+    cat >/dev/null
+    log "pbcopy not found: aws secretsmanager get-secret-value --secret-id $1"
+  fi
+}
+
+connect() {
+  local target=$1 db secret node
+  aws eks update-kubeconfig --region "$REGION" --name "$NAME" >/dev/null || die "cluster $NAME is not up"
+  case "$target" in
+    argocd)
+      aws secretsmanager get-secret-value --region "$REGION" --secret-id "$NAME/argocd" --query SecretString --output text | secret_to_clipboard "$NAME/argocd"
+      log "https://localhost:18443  user admin"
+      exec kubectl -n argocd port-forward svc/argocd-server 18443:443 ;;
+    grafana)
+      aws secretsmanager get-secret-value --region "$REGION" --secret-id "$NAME/grafana" --query SecretString --output text | secret_to_clipboard "$NAME/grafana"
+      log "http://localhost:13000  user admin"
+      exec kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 13000:80 ;;
+    db-service | db-ops)
+      db="$NAME-${target#db-}"
+      local port=15432
+      [[ $target == db-ops ]] && port=15433
+      read -r host secret < <(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$db" \
+        --query 'DBInstances[0].[Endpoint.Address,MasterUserSecret.SecretArn]' --output text)
+      node="$(aws ec2 describe-instances --region "$REGION" \
+        --filters Name=instance-state-name,Values=running "Name=tag:eks:cluster-name,Values=$NAME" "Name=tag:eks:nodegroup-name,Values=*platform*" \
+        --query 'Reservations[0].Instances[0].InstanceId' --output text)"
+      [[ $node == i-* ]] || die "no platform node: DB is reachable only while the cluster is up"
+      # RDS 가 7일마다 바꾸는 마스터 비밀번호. DBeaver 에 저장하지 않고 접속할 때마다 붙여 넣는다
+      aws secretsmanager get-secret-value --region "$REGION" --secret-id "$secret" --query SecretString --output text | jq -r .password | secret_to_clipboard "$secret"
+      log "localhost:$port  user maemusae  database ${target#db-}  sslmode require"
+      exec aws ssm start-session --region "$REGION" --target "$node" --document-name AWS-StartPortForwardingSessionToRemoteHost \
+        --parameters "{\"host\":[\"$host\"],\"portNumber\":[\"5432\"],\"localPortNumber\":[\"$port\"]}" ;;
+    *) usage ;;
+  esac
+}
+
 case "${1:-}" in
   up) [[ $# -eq 1 ]] || usage; up ;;
   down) [[ $# -eq 1 ]] || usage; down ;;
@@ -265,5 +307,6 @@ case "${1:-}" in
   leftovers) [[ $# -eq 1 ]] || usage; leftovers ;;
   sweep) [[ $# -eq 1 ]] || usage; sweep ;;
   keep-up) [[ $# -ge 4 ]] || usage; keep_up "$2" "$3" "$4" "${5:-}" ;;
+  connect) [[ $# -eq 2 ]] || usage; connect "$2" ;;
   *) usage ;;
 esac

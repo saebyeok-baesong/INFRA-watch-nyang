@@ -45,7 +45,7 @@ export TF_VAR_alert_email=<예산 알림, RDS 경보와 이벤트를 받을 메�
 	terraform -chdir=terraform/envs/dev/10-base apply
 	```
 
-4. Secrets Manager 비밀에 값을 넣습니다. 10-base 는 빈 비밀(`maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/grafana`)만 만들고, 값은 state 에 남지 않게 CLI 로 넣습니다. `maemusae/discord` 에는 봇 토큰만 넣습니다. 승인 역할 ID 는 비밀이 아니라 OPS 설정입니다. `maemusae/github-rollback-app` 에는 롤백 App 의 private key 를 넣습니다(아래 GitHub 설정). `maemusae/discord-alerts-webhook` 에는 경보 채널의 웹훅 URL 만 문자열로 넣습니다. alerts 주제를 구독한 Lambda 가 읽어 RDS 경보와 이벤트를 Discord 로 보냅니다. `maemusae/grafana` 에는 Grafana 관리자(admin) 비밀번호만 문자열로 넣습니다. 값이 없으면 Grafana 가 뜨지 않습니다.
+4. Secrets Manager 비밀에 값을 넣습니다. 10-base 는 빈 비밀(`maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/grafana`, `maemusae/argocd`)만 만들고, 값은 state 에 남지 않게 CLI 로 넣습니다. `maemusae/discord` 에는 봇 토큰만 넣습니다. 승인 역할 ID 는 비밀이 아니라 OPS 설정입니다. `maemusae/github-rollback-app` 에는 롤백 App 의 private key 를 넣습니다(아래 GitHub 설정). `maemusae/discord-alerts-webhook` 에는 경보 채널의 웹훅 URL 만 문자열로 넣습니다. alerts 주제를 구독한 Lambda 가 읽어 RDS 경보와 이벤트를 Discord 로 보냅니다. `maemusae/grafana` 에는 Grafana 관리자(admin) 비밀번호만 문자열로 넣습니다. 값이 없으면 Grafana 가 뜨지 않습니다. `maemusae/argocd` 에는 Argo CD 관리자(admin) 비밀번호만 문자열로 넣습니다(아래 "접속").
 
 	```sh
 	aws secretsmanager put-secret-value --secret-id maemusae/openai --secret-string '<OpenAI 키 문자열. JSON 아님>'
@@ -105,12 +105,35 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 | `eks.sh down` | Argo CD 앱 삭제, LoadBalancer Service 와 PVC 정리, ExternalDNS 레코드가 지워질 때까지 대기, 30-platform destroy, 20-eks destroy, ops RDS 정지, 남은 리소스 확인 |
 | `eks.sh sweep` | 코어타임 밖이면 `down`. 층이 이미 없으면 ops RDS 만 정지합니다. 매시 5분, 35분에 스케줄이 부릅니다 |
 | `eks.sh leftovers` | `Layer=eks` 태그(NAT Gateway 포함), LB Controller 태그, VPC CNI ENI 가 남았는지 확인 |
+| `eks.sh connect <대상>` | 아래 "접속" |
 
 코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다.
 
 ops RDS 는 코어타임에만 켭니다. service RDS 는 늘 켜 둡니다. `up`, `down` 은 ops 의 지금 상태를 먼저 읽고 다를 때만 시작하거나 정지해서, 이미 켜져 있거나 꺼져 있으면 넘어갑니다. RDS 는 정지 7일 뒤 스스로 켜지는데, 그 이벤트(RDS-EVENT-0154)는 Discord 로 알리고 다음 `sweep` 이 다시 끕니다.
 
 `down` 은 층을 지우기 전에 클러스터 안부터 정리합니다. NLB 는 LB Controller 가, Route53 레코드는 ExternalDNS 가 만들어서, 두 컨트롤러가 살아 있을 때 Service 를 지워야 NLB 와 레코드도 지워집니다. 클러스터가 이미 없으면 30-platform state 의 Helm 릴리스만 비우고 20-eks 를 destroy 합니다.
+
+## 접속
+
+밖으로 열린 주소는 없습니다. 클러스터가 떠 있는 코어타임에만 내 PC 로 포트포워딩해서 들어갑니다. service RDS 는 늘 켜져 있지만 DB 서브넷이라 EKS 노드를 거쳐야 해서 마찬가지입니다. `AWS_PROFILE` 은 이 계정 자격 증명이어야 하고, DB 는 `session-manager-plugin` 이 필요합니다.
+
+`eks.sh connect` 가 비밀번호를 클립보드에 넣고 포트포워딩을 엽니다. 창을 열어 둔 채 쓰고 Ctrl-C 로 닫습니다.
+
+| 명령 | 주소 | 사용자 | 비밀번호 |
+| --- | --- | --- | --- |
+| `eks.sh connect argocd` | https://localhost:18443 | admin | `maemusae/argocd`. 고정 |
+| `eks.sh connect grafana` | http://localhost:13000 | admin | `maemusae/grafana`. 고정 |
+| `eks.sh connect db-service` | localhost:15432, DB `service` | maemusae | RDS 마스터 비밀. 7일마다 RDS 가 바꾼다 |
+| `eks.sh connect db-ops` | localhost:15433, DB `ops`(`incident`, `security`, `litellm`) | maemusae | 같음 |
+
+DBeaver 는 PostgreSQL, SSL `require` 로 두고 비밀번호는 저장하지 않습니다. 매일 바뀌는 것은 노드 ID 와 클러스터 주소인데 `connect` 가 그때마다 찾습니다.
+
+Argo CD 비밀번호는 Secrets Manager `maemusae/argocd` 에 처음 한 번 넣습니다. External Secrets 가 bcrypt 해시로 바꿔 `argocd-secret` 에 넣습니다(`gitops/argocd/`). 해시는 만들 때마다 달라서 클러스터를 만들 때 한 번만 동기화합니다. 값을 바꾼 날은 동기화를 다시 부릅니다.
+
+```sh
+aws secretsmanager put-secret-value --secret-id maemusae/argocd --secret-string "$(openssl rand -base64 32 | tr -d '/+=' | cut -c1-32)"
+kubectl -n argocd annotate externalsecret argocd-admin force-sync="$(date +%s)" --overwrite
+```
 
 ## 로컬 검사
 
