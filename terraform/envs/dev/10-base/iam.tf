@@ -30,6 +30,7 @@ module "pod_identity" {
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
       ops-security-ingest          = { namespace = "watchnyang", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
       ops                          = { namespace = "watchnyang", service_account = "ops", policy_json = templatefile("${local.policy_dir}/ops.json.tftpl", local.policy_vars) }
+      ops-migrate                  = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
     },
     var.route53_zone_id == "" ? {} : {
       external-dns = { namespace = "external-dns", service_account = "external-dns", policy_json = templatefile("${local.policy_dir}/external-dns.json.tftpl", local.policy_vars) }

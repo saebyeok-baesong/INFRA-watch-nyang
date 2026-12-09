@@ -42,7 +42,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "loki", "ops", "ops-security-ingest"]
+    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "loki", "ops", "ops-migrate", "ops-security-ingest"]
     error_message = "Route53 영역이 없으면 ExternalDNS 역할을 만들지 않는다"
   }
 
@@ -99,6 +99,14 @@ run "no_domain" {
   assert {
     condition     = module.pod_identity.identities["ops"].namespace == "watchnyang" && module.pod_identity.identities["ops"].service_account == "ops"
     error_message = "OPS 앱은 watchnyang/ops"
+  }
+
+  assert {
+    condition = (
+      jsondecode(templatefile("${local.policy_dir}/ops.json.tftpl", merge(local.policy_vars, { ops_dbuser_arn = "U" }))).Statement[0].Resource == ["U/incident_app", "U/security_app"]
+      && jsondecode(templatefile("${local.policy_dir}/ops-migrate.json.tftpl", merge(local.policy_vars, { ops_dbuser_arn = "U" }))).Statement[0].Resource == ["U/incident_owner", "U/security_app"]
+    )
+    error_message = "incident 소유자(incident_owner)로는 migrate Job 만 접속한다. 앱은 incident_app"
   }
 
   assert {
