@@ -215,20 +215,20 @@ leftovers() {
   )" || die "listing resources failed"
   while read -r arn; do
     [[ -n "$arn" ]] || continue
-    # 종료된 인스턴스, 삭제된 NAT 와 볼륨은 destroy 뒤에도 한동안 태그 API 에 남는다
+    # 종료된 인스턴스, 삭제된 NAT 와 볼륨은 destroy 뒤에도 한동안 태그 API 에 남는다. EC2 기록이 먼저 지워지면 조회 결과가 비어 있다
     case "$arn" in
       *:instance/i-*)
         state="$(aws ec2 describe-instances --region "$REGION" --instance-ids "${arn##*/}" \
           --query 'Reservations[].Instances[].State.Name' --output text 2>&1 || true)"
-        [[ "$state" == terminated || "$state" == *InvalidInstanceID.NotFound* ]] && continue ;;
+        [[ -z "$state" || "$state" == terminated || "$state" == *InvalidInstanceID.NotFound* ]] && continue ;;
       *:natgateway/nat-*)
         state="$(aws ec2 describe-nat-gateways --region "$REGION" --nat-gateway-ids "${arn##*/}" \
           --query 'NatGateways[].State' --output text 2>&1 || true)"
-        [[ "$state" == deleted || "$state" == *NotFound* ]] && continue ;;
+        [[ -z "$state" || "$state" == deleted || "$state" == *NotFound* ]] && continue ;;
       *:volume/vol-*)
         state="$(aws ec2 describe-volumes --region "$REGION" --volume-ids "${arn##*/}" \
           --query 'Volumes[].State' --output text 2>&1 || true)"
-        [[ "$state" == *InvalidVolume.NotFound* ]] && continue ;;
+        [[ -z "$state" || "$state" == *InvalidVolume.NotFound* ]] && continue ;;
     esac
     found+=("$arn")
   done <<<"$arns"
