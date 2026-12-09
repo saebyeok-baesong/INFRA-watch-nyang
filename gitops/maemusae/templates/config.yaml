@@ -19,7 +19,6 @@ data:
   MAIL_SMTP_PORT: "587"
   MAIL_SMTP_STARTTLS: "true"
   LLM_PROVIDER: openai
-  # 서버 키 호출만 LiteLLM 으로 간다. 사용자가 넣은 키는 SERVICE 가 OpenAI 로 바로 보낸다
   LLM_BASE_URL: http://litellm.watchnyang.svc:4000
 
   # S3. 키와 엔드포인트를 비워 Pod Identity(maemusae/api)로 접근한다 (SERVICE #2 가 머지돼야 동작)
