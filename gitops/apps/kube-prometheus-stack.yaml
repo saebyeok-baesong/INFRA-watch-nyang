@@ -129,11 +129,22 @@ spec:
           # gitops/monitoring/grafana-admin.yaml 이 만든다
           admin:
             existingSecret: grafana-admin
+          # CloudWatch 플러그인은 별도 프로세스라 Pod Identity 환경 변수(AWS_CONTAINER_*)를 넘겨야 자격 증명을 찾는다. 없으면 IMDS 로 가서 실패한다
+          grafana.ini:
+            plugins:
+              forward_host_env_vars: cloudwatch
           additionalDataSources:
             - name: Loki
               type: loki
               uid: loki
               url: http://loki.monitoring.svc:3100
+            # 인증은 Pod Identity(10-base iam.tf 의 grafana). RDS 와 클러스터 밖 점검 지표를 본다
+            - name: CloudWatch
+              type: cloudwatch
+              uid: cloudwatch
+              jsonData:
+                authType: default
+                defaultRegion: ap-northeast-2
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

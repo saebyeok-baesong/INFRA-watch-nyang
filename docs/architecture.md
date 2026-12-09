@@ -46,7 +46,7 @@ terraform/
 | §3.3 코어타임 생성, 삭제 순서 | - | `terraform/eks.sh`, `.github/workflows/eks.yml` |
 | §4.1 LB Controller, External Secrets, ExternalDNS, Argo CD | 30-platform | `modules/platform/main.tf` `helm_release.*` |
 | §4.1 Alloy | gitops | `gitops/apps/alloy-logs.yaml`(DaemonSet, Pod 로그), `gitops/apps/alloy.yaml`(Deployment 1개, Pod 이벤트, 지표, `/health/ready` 탐침). 받는 주소는 아래 "Alloy 가 보내는 곳" |
-| §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀). Loki 의 IAM 역할만 10-base |
+| §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀, 경보 규칙, AWS 대시보드). Loki, Grafana 의 IAM 역할만 10-base |
 | §4.1 나머지 (kube-bench, metrics-server) | gitops 예정 | |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
 | §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
@@ -93,6 +93,7 @@ terraform/
 | `aws-load-balancer-controller` | `kube-system/aws-load-balancer-controller` | 업스트림 v3.6.3 정책 그대로 |
 | `external-secrets` | `external-secrets/external-secrets` | `maemusae/*` 비밀과 RDS 마스터 비밀 읽기 |
 | `loki` | `monitoring/loki` | private 버킷 `loki/` 읽기, 쓰기, 삭제 |
+| `grafana` | `monitoring/kube-prometheus-stack-grafana` | CloudWatch 지표와 알람 읽기(RDS, 클러스터 밖 점검 차트) |
 | `api` | `maemusae/api` | public 버킷 전체와 private 버킷 `mms/` 읽기, 쓰기, 삭제 |
 | `ebs-csi` | `kube-system/ebs-csi-controller-sa` | `AmazonEBSCSIDriverPolicy` |
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |

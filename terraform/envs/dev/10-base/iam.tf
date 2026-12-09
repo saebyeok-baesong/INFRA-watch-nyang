@@ -25,6 +25,7 @@ module "pod_identity" {
       aws-load-balancer-controller = { namespace = "kube-system", service_account = "aws-load-balancer-controller", policy_json = file("${local.policy_dir}/aws-load-balancer-controller.json") }
       external-secrets             = { namespace = "external-secrets", service_account = "external-secrets", policy_json = templatefile("${local.policy_dir}/external-secrets.json.tftpl", local.policy_vars) }
       loki                         = { namespace = "monitoring", service_account = "loki", policy_json = templatefile("${local.policy_dir}/loki.json.tftpl", local.policy_vars) }
+      grafana                      = { namespace = "monitoring", service_account = "kube-prometheus-stack-grafana", policy_json = file("${local.policy_dir}/grafana-cloudwatch.json") }
       api                          = { namespace = "maemusae", service_account = "api", policy_json = templatefile("${local.policy_dir}/api.json.tftpl", local.policy_vars) }
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
       ops-security-ingest          = { namespace = "watchnyang", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
