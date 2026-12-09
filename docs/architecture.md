@@ -98,6 +98,7 @@ terraform/
 | `ebs-csi` | `kube-system/ebs-csi-controller-sa` | `AmazonEBSCSIDriverPolicy` |
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |
 | `ops-security-ingest` | `watchnyang/ops-security-ingest` | private 버킷 `security-scans/` 목록과 객체 읽기, ops DB 에 `security_app` 으로 IAM 접속 |
+| `ops-migrate` | `watchnyang/ops-migrate` | OPS migrate Job. ops DB 에 `incident_owner`(incident 소유자), `security_app` 으로 IAM 접속 |
 | `ops` | `watchnyang/ops` | ops DB 에 `incident_app`, `security_app` 으로 IAM 접속. api 는 kube-bench 결과를 security DB 에 쓰고, worker 는 매일 security DB 를 읽어 보안 보고를 올린다 |
 
 ## 보안 스캔 업로드
@@ -208,7 +209,9 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개이고, 소유자는 로그인 역할 `incident_app`, `security_app` 입니다. 두 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `watchnyang/ops`(api, worker)는 `incident_app`, `security_app` 둘 다, `watchnyang/ops-security-ingest` 는 `security_app` 에만 `rds-db:connect` 가 있습니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
+RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개입니다. incident 의 소유자는 `incident_owner` 이고 앱은 `incident_app` 으로 접속합니다. security 의 소유자는 `security_app` 입니다. 모든 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `rds-db:connect` 는 다음처럼 나뉩니다. `watchnyang/ops`(api, worker)는 `incident_app`, `security_app`, `watchnyang/ops-migrate`(migrate Job)는 `incident_owner`, `security_app`, `watchnyang/ops-security-ingest` 는 `security_app` 하나입니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
+
+incident 는 소유와 앱 계정을 나눴습니다. 앱이 소유자면 테이블 권한을 스스로 되돌릴 수 있어서, OPS 설계의 "INSERT 만" 테이블(`inf_incident_history`, `inf_action_click`, `llm_calls`)을 DB 가 막지 못합니다. 테이블은 migrate Job 이 `incident_owner` 로 만들고, 같은 Job 이 `incident_app` 에 테이블마다 권한을 줍니다. 이 SQL 은 역할, 소유, CONNECT 만 다룹니다. 예전에 `incident_app` 이 소유하던 DB 는 이 SQL 을 다시 실행하면 `incident_owner` 로 옮겨지고, 그 뒤 migrate Job 이 한 번 돌기 전까지 앱은 테이블을 읽지 못합니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 platform 노드의 일회용 psql Pod 로 실행합니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
