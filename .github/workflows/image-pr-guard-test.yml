@@ -1,0 +1,14 @@
+name: image-pr-guard-test
+on:
+  pull_request:
+    paths: [.github/scripts/**]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run pytest -q -p no:cacheprovider .github/scripts
