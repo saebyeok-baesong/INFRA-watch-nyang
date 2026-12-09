@@ -11,6 +11,7 @@ kind: Deployment
 metadata:
   name: api
   annotations:
+    reloader.stakater.com/auto: "true"
     argocd.argoproj.io/sync-wave: "1"
 spec:
   # ponytail: replica 1, app 노드도 2a 하나. 운영 트래픽을 받을 때 늘린다
