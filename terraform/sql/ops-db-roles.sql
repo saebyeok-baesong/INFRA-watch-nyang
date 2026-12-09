@@ -26,7 +26,8 @@ GRANT rds_iam TO incident_owner;
 GRANT rds_iam TO security_app;
 GRANT rds_iam TO litellm_app;
 
--- PG16 부터 CREATE DATABASE ... OWNER 는 실행하는 사용자가 그 역할의 멤버여야 한다
+-- PG16 부터 CREATE DATABASE ... OWNER 는 실행하는 사용자가 그 역할의 멤버여야 한다.
+-- 이 역할들은 rds_iam 멤버라서 maemusae 가 멤버로 남으면 RDS 가 maemusae 의 비밀번호 로그인을 막는다. 아래 \c 전에 거둔다
 GRANT incident_app TO maemusae;
 GRANT incident_owner TO maemusae;
 GRANT security_app TO maemusae;
@@ -46,11 +47,11 @@ REVOKE CONNECT ON DATABASE litellm FROM PUBLIC;
 GRANT CONNECT ON DATABASE incident TO incident_app, incident_owner;
 GRANT CONNECT ON DATABASE security TO security_app;
 GRANT CONNECT ON DATABASE litellm TO litellm_app;
+-- 앱이 소유자면 REVOKE 를 스스로 되돌릴 수 있다
+ALTER DATABASE incident OWNER TO incident_owner;
 
--- incident_app 은 rds_superuser 가 아니라 확장을 만들 수 없어서 마스터가 미리 만든다
+REVOKE incident_app, incident_owner, security_app, litellm_app FROM maemusae;
+
+-- incident_owner 는 rds_superuser 가 아니라 확장을 만들 수 없어서 마스터가 미리 만든다
 \c incident
 CREATE EXTENSION IF NOT EXISTS vector;
-
--- incident_app 이 소유자이던 DB 를 옮긴다. 앱이 소유자면 REVOKE 를 스스로 되돌릴 수 있다. 옮긴 뒤 다음 migrate Job 이 앱 권한을 준다
-ALTER DATABASE incident OWNER TO incident_owner;
-REASSIGN OWNED BY incident_app TO incident_owner;
