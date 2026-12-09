@@ -4,6 +4,7 @@ kind: Deployment
 metadata:
   name: web
   annotations:
+    reloader.stakater.com/auto: "true"
     argocd.argoproj.io/sync-wave: "1"
 spec:
   replicas: 1
