@@ -1,0 +1,351 @@
+# Grafana 대시보드. sidecar 가 grafana_dashboard 라벨의 ConfigMap 을 읽는다. 화면에서 고친 것은 클러스터를 다시 만들면 사라지니 여기서 고친다
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-maemusae-aws
+  labels:
+    grafana_dashboard: '1'
+data:
+  maemusae-aws.json: |
+    {
+      "uid": "maemusae-aws",
+      "title": "매무새 AWS (RDS, 점검)",
+      "tags": [
+        "maemusae"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 41,
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "RDS CPU",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-service"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-service"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "CPUUtilization",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-ops"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-ops"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "RDS 연결 수",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 70
+                  }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "DatabaseConnections",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-service"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-service"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "DatabaseConnections",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-ops"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-ops"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "RDS 남은 저장 공간",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 2147483648
+                  }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              }
+            },
+            "overrides": [
+
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "FreeStorageSpace",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-service"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-service"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/RDS",
+              "metricName": "FreeStorageSpace",
+              "dimensions": {
+                "DBInstanceIdentifier": [
+                  "maemusae-ops"
+                ]
+              },
+              "statistic": "Average",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "maemusae-ops"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "클러스터 밖 점검 (1 정상, 0 실패)",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+              },
+              "min": 0,
+              "max": 1
+            },
+            "overrides": [
+
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "WatchNyang/Probe",
+              "metricName": "Healthy",
+              "dimensions": {
+                "Site": [
+                  "watchnyang.click"
+                ]
+              },
+              "statistic": "Minimum",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "watchnyang.click"
+            }
+          ]
+        }
+      ]
+    }

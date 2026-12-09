@@ -42,7 +42,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "loki", "ops", "ops-security-ingest"]
+    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "loki", "ops", "ops-security-ingest"]
     error_message = "Route53 영역이 없으면 ExternalDNS 역할을 만들지 않는다"
   }
 
@@ -263,6 +263,11 @@ run "private_prefixes" {
       contains([for st in jsondecode(templatefile("${local.policy_dir}/${f}", local.policy_vars)).Statement : try(st.Condition.StringLike["s3:prefix"], null) if st.Resource == "arn:aws:s3:::maemusae-private-123456789012"], [prefix])
     ])
     error_message = "private 버킷 목록은 자기 접두사로만 볼 수 있다"
+  }
+
+  assert {
+    condition     = alltrue([for st in jsondecode(file("${local.policy_dir}/grafana-cloudwatch.json")).Statement : st.Effect == "Allow" && alltrue([for a in st.Action : can(regex("^cloudwatch:(Get|List|Describe)", a))])])
+    error_message = "Grafana 는 CloudWatch 지표와 알람을 읽기만 한다"
   }
 
   assert {
