@@ -63,6 +63,30 @@ spec:
             severity: critical
           annotations:
             summary: "api 준비 상태 확인(/health/ready)이 실패합니다. DB 연결을 확인하세요"
+        # Service 뒤에 준비된 Pod 가 없다. kube-state-metrics 가 endpoints 를 수집하지 않아 Deployment 로 본다(api, web 은 Deployment 하나가 Service 하나)
+        - alert: MaemusaeNoAvailableReplicas
+          expr: |
+            label_replace(
+              kube_deployment_status_replicas_available{namespace="maemusae"} == 0
+              and on (namespace, deployment) kube_deployment_spec_replicas{namespace="maemusae"} > 0,
+              "app", "$1", "deployment", "(.*)"
+            )
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.deployment }} 의 준비된 Pod 가 없습니다"
+        - alert: MaemusaeMemoryNearLimit
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="maemusae", container!=""})
+            / on (namespace, pod, container)
+            max by (namespace, pod, container) (kube_pod_container_resource_limits{namespace="maemusae", resource="memory"})
+            > 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.container }} 메모리가 한도의 {{ $value | humanizePercentage }}입니다"
 ---
 # Discord 대체 수신처. maemusae/discord-alerts-webhook 은 웹훅 URL 문자열 그대로(RDS 경보 Lambda 와 같은 채널)
 apiVersion: external-secrets.io/v1

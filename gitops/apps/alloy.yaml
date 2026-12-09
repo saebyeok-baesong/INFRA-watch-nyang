@@ -1,4 +1,4 @@
-# 매무새 Pod 이벤트를 Loki 로, 지표와 /health/ready 탐침을 Prometheus 로 보낸다. 여러 개면 수집이 겹쳐서 하나만 띄운다
+# 매무새 Pod 이벤트를 Loki 로, 지표(api, kube-state-metrics, traefik)와 /health/ready 탐침을 Prometheus 로 보낸다. 여러 개면 수집이 겹쳐서 하나만 띄운다
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -113,6 +113,37 @@ spec:
                 targets         = discovery.relabel.api_ready.output
                 scrape_interval = "15s"
                 forward_to      = [prometheus.remote_write.watchnyang.receiver]
+              }
+
+              discovery.kubernetes "traefik" {
+                role = "pod"
+                namespaces {
+                  names = ["traefik"]
+                }
+              }
+
+              discovery.relabel "traefik" {
+                targets = discovery.kubernetes.traefik.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+                  regex         = "traefik;metrics"
+                  action        = "keep"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+              }
+
+              // 차트 기본값으로 9100 에 진입점, 서비스별 지표가 열려 있다
+              prometheus.scrape "traefik" {
+                job_name   = "traefik"
+                targets    = discovery.relabel.traefik.output
+                forward_to = [prometheus.remote_write.watchnyang.receiver]
               }
 
               prometheus.remote_write "watchnyang" {
