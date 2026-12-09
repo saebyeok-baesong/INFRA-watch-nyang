@@ -1,5 +1,3 @@
-# 비밀(External Secrets 가 Secrets Manager 에서 옮긴 값)이나 ConfigMap 이 바뀌면 그것을 쓰는 Deployment 를 다시 띄운다
-# 대상은 reloader.stakater.com/auto 주석이 있는 Deployment 만이다
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -14,7 +12,7 @@ spec:
     helm:
       valuesObject:
         reloader:
-          # Pod 템플릿 주석만 바꾼다. env 를 더하는 기본 방식은 Argo CD 가 Git 과 다르다고 보고 되돌린다
+          # 기본값(env 추가)은 Argo CD selfHeal 이 되돌린다
           reloadStrategy: annotations
           deployment:
             nodeSelector:
