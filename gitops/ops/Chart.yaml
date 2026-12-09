@@ -1,0 +1,4 @@
+# OPS 장애 대응 봇(watchnyang 네임스페이스). 워크로드와 Application 은 #25 에서 더한다
+apiVersion: v2
+name: ops
+version: 0.1.0

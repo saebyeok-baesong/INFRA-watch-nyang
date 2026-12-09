@@ -1,0 +1,13 @@
+# OPS 의 비밀이 아닌 설정. 봇 토큰은 Secrets Manager maemusae/discord
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ops-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  # 장애_알림, 보안스캔_알림
+  DISCORD_INCIDENT_CHANNEL_ID: "1580047411907137596"
+  DISCORD_SECURITY_CHANNEL_ID: "1580047451186921643"
+  # 풀스택, 인프라, 보안
+  DISCORD_APPROVER_ROLE_IDS: "1580042938262495444,1580043129724342404,1580043122065547324"
