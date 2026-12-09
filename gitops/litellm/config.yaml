@@ -1,0 +1,28 @@
+# 모델 이름은 호출하는 쪽이 쓰는 이름 그대로다(OPS LIGHT_MODEL, HEAVY_MODEL, 매무새 LLM_MODEL)
+model_list:
+  - model_name: gpt-4.1-mini
+    litellm_params: { model: openai/gpt-4.1-mini, api_key: os.environ/OPENAI_API_KEY }
+  - model_name: gpt-4.1
+    litellm_params: { model: openai/gpt-4.1, api_key: os.environ/OPENAI_API_KEY }
+  - model_name: gpt-4o-mini
+    litellm_params: { model: openai/gpt-4o-mini, api_key: os.environ/OPENAI_API_KEY }
+litellm_settings:
+  # 요청, 응답 본문을 로그와 DB 에 남기지 않는다. 메타데이터(키, 모델, 토큰, 비용)만 남는다
+  turn_off_message_logging: true
+  json_logs: true
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+# 모델로 나가기 전에 가린다. 매무새 요청에는 회원 정보가, 와치냥 근거에는 로그 속 키가 섞일 수 있다
+guardrails:
+  - guardrail_name: pii-mask
+    litellm_params:
+      guardrail: litellm_content_filter
+      mode: pre_call
+      default_on: true
+      patterns:
+        - { pattern_type: prebuilt, pattern_name: email, action: MASK }
+        - { pattern_type: prebuilt, pattern_name: aws_access_key, action: MASK }
+        - { pattern_type: prebuilt, pattern_name: github_token, action: MASK }
+        - { pattern_type: regex, name: openai_key, pattern: 'sk-[A-Za-z0-9_-]{20,}', action: MASK }
+        - { pattern_type: regex, name: kr_rrn, pattern: '\d{6}-?[1-4]\d{6}', action: MASK }
+        - { pattern_type: regex, name: kr_phone, pattern: '01[016789]-?\d{3,4}-?\d{4}', action: MASK }

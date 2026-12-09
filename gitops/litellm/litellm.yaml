@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  # Pod Identity 연결 대상(10-base iam.tf). ops DB 에 litellm_app 으로만 IAM 접속한다
+  name: litellm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: litellm }
+  template:
+    metadata:
+      labels: { app: litellm }
+    spec:
+      serviceAccountName: litellm
+      nodeSelector:
+        role: ops
+      tolerations:
+        - { key: role, operator: Equal, value: ops, effect: NoSchedule }
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm@sha256:316c6ca078b508527a05db43293262aef49b13b1e018259c7628bfc9f5c25799 # v1.112.3
+          args: [--config, /etc/litellm/config.yaml, --port, "4000"]
+          env:
+            # 접속할 때마다 RDS IAM 토큰을 만들고 만료 전에 새로 받는다
+            - { name: IAM_TOKEN_DB_AUTH, value: "true" }
+            - { name: DATABASE_HOST, value: maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com }
+            - { name: DATABASE_PORT, value: "5432" }
+            - { name: DATABASE_USER, value: litellm_app }
+            - { name: DATABASE_NAME, value: litellm }
+            - { name: DATABASE_SSLMODE, value: require }
+            - { name: AWS_REGION, value: ap-northeast-2 }
+          envFrom:
+            - secretRef: { name: litellm }
+          ports:
+            - { name: http, containerPort: 4000 }
+          readinessProbe:
+            httpGet: { path: /health/readiness, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health/liveliness, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/litellm }
+      volumes:
+        - name: config
+          configMap: { name: litellm }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm
+spec:
+  selector: { app: litellm }
+  ports:
+    - { name: http, port: 4000, targetPort: http }
+---
+# 매무새와 와치냥 네임스페이스만 부를 수 있다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm
+spec:
+  podSelector:
+    matchLabels: { app: litellm }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - { key: kubernetes.io/metadata.name, operator: In, values: [maemusae, watchnyang] }
+      ports:
+        - { port: 4000 }

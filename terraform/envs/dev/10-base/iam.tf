@@ -11,6 +11,7 @@ locals {
     ops_dbuser_arn     = "arn:aws:rds-db:${var.region}:${var.aws_account_id}:dbuser:${module.rds["ops"].resource_id}"
     secret_arns = concat(
       ["arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${var.name}/*"],
+      [for n in ["watchnyang", "services/maemusae"] : "arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${n}/*"],
       [for db in module.rds : db.master_secret_arn],
     )
   }
@@ -30,6 +31,7 @@ module "pod_identity" {
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
       ops-security-ingest          = { namespace = "watchnyang", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
       ops                          = { namespace = "watchnyang", service_account = "ops", policy_json = templatefile("${local.policy_dir}/ops.json.tftpl", local.policy_vars) }
+      litellm                      = { namespace = "watchnyang", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/litellm.json.tftpl", local.policy_vars) }
       ops-migrate                  = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
     },
     var.route53_zone_id == "" ? {} : {

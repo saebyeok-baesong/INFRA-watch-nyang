@@ -1,0 +1,10 @@
+resources:
+  - secrets.yaml
+  - litellm.yaml
+  - keys-job.yaml
+configMapGenerator:
+  # 설정이 바뀌면 이름 뒤 해시가 바뀌어 Pod 가 다시 뜬다
+  - name: litellm
+    files:
+      - config.yaml
+      - keys.py
