@@ -262,7 +262,7 @@ for id in watchnyang/ops-llm-key services/maemusae/llm-key; do
 done
 ```
 
-매무새는 아직 `maemusae/openai` 로 OpenAI 를 직접 부른다. 매무새는 사용자 본인 키로 분석하는 기능이 있어서 OpenAI 주소를 통째로 바꾸면 사용자 키까지 LiteLLM 으로 간다. 서버 키 호출만 LiteLLM 으로 보내는 SERVICE 변경 뒤 `gitops/maemusae` 를 바꾸고 `maemusae/openai` 를 지운다.
+매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 되돌릴 때를 위해 며칠 두었다가 지운다.
 
 ## 자원 정리 문서와 다른 점
 
@@ -311,7 +311,7 @@ done
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
 | Ingress (traefik) | `/api` → api, `/` → web. `/metrics`, `/health`, `/docs` 는 밖에 열지 않는다 |
-| SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `maemusae/openai`(문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
+| SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
 
 앱 Pod 는 모두 `role=app` 노드에 뜹니다(nodeSelector, toleration). 도메인과 SES 가 없어 `APP_ENV=dev` 로 띄웁니다. production 은 https 쿠키, 운영 도메인, SMTP 가 없으면 시작하지 않습니다.
 
