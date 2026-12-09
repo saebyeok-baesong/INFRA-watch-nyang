@@ -46,7 +46,7 @@ terraform/
 | §3.3 코어타임 생성, 삭제 순서 | - | `terraform/eks.sh`, `.github/workflows/eks.yml` |
 | §4.1 LB Controller, External Secrets, ExternalDNS, Argo CD | 30-platform | `modules/platform/main.tf` `helm_release.*` |
 | §4.1 Alloy | gitops | `gitops/apps/alloy-logs.yaml`(DaemonSet, Pod 로그), `gitops/apps/alloy.yaml`(Deployment 1개, Pod 이벤트, 지표, `/health/ready` 탐침). 받는 주소는 아래 "Alloy 가 보내는 곳" |
-| §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀, 경보 규칙, AWS 대시보드). Loki, Grafana 의 IAM 역할만 10-base |
+| §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀, 경보 규칙, AWS 대시보드, OPS 처리 시간 대시보드). Loki, Grafana 의 IAM 역할만 10-base |
 | §4.1 나머지 (kube-bench, metrics-server) | gitops 예정 | |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
 | §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
@@ -358,4 +358,5 @@ PII 키는 SERVICE `backend` 에서 `uv run python -m app.crypto.keygen` 으로 
 | S3 | public, private 2개. 공개 업로드는 public, 나머지는 private 의 접두사로 나눈다. 위 "S3 버킷" | 접두사마다 다른 암호화 키나 복제가 필요해지면 버킷을 나눈다 |
 | 노드 접속 | SSH 키와 22 포트 없이 SSM Session Manager 로만 들어간다. 노드 역할에 `AmazonSSMManagedInstanceCore` 를 붙였다 | - |
 | Prometheus 데이터 | 10-base 의 상시 EBS(2c, 20GiB)에 남겨 날짜를 넘어 지표를 비교한다. Alertmanager silence 와 Grafana 에서 손으로 고친 내용은 여전히 매일 사라진다. 대시보드는 gitops 코드로 관리한다 | 보존 기간이 늘어 20GiB 가 모자라면 `prometheus_volume.size_gib` 를 늘린다 |
+| Watchdog | Alertmanager 의 Watchdog(늘 울리는 생존 신호)은 버린다. 외부 생존 신호(dead man's switch)를 두지 않는다. 클러스터가 코어타임에만 떠 있어 밤과 주말마다 신호가 끊겨 거짓 경보가 나고, 떠 있는 동안은 사람이 붙어 있어 Prometheus, Alertmanager 가 죽으면 Grafana 에서 보인다 | 클러스터를 상시로 운영할 때 healthchecks.io 같은 외부 서비스에 Watchdog 을 보낸다 |
 | 와치냥 배치 | 와치냥(OPS, Redis, LiteLLM, 와치냥 Web)은 `watchnyang` namespace 로 ops 노드(t4g.large, 2a, `role=ops` taint)에 따로 둔다. 매무새 app 노드가 죽어도 장애 대응 봇이 살아 있다. 관측 스택은 platform 노드에 둔다. NAT 가 2a 에 있어 2a 전체 장애에는 도움이 되지 않는다 | 코어타임 EC2 가 2대에서 3대로 는다 |

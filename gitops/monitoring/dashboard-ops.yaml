@@ -1,0 +1,299 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-watchnyang-ops
+  labels:
+    grafana_dashboard: '1'
+data:
+  watchnyang-ops.json: |
+    {
+      "uid": "watchnyang-ops",
+      "title": "와치냥 OPS (장애 처리 시간)",
+      "tags": [
+        "watchnyang"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 41,
+      "time": {
+        "from": "now-7d",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "description": "경보 시작부터 분석 완료(Discord 카드 발송 뒤)까지. OPS worker 의 inf.incident.closed 로그 meta.elapsed_sec",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "처리 시간 p50",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 6,
+            "x": 0,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "queryType": "instant"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "처리 시간 p95",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 6,
+            "x": 6,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "queryType": "instant"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "가장 오래 걸린 장애",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 6,
+            "x": 12,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "queryType": "instant"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "분석 완료 장애 수",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 5,
+            "w": 6,
+            "x": 18,
+            "y": 0
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "graphMode": "none"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "sum(count_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name | event_name=`inf.incident.closed` [$__range]))",
+              "queryType": "instant"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "처리 시간 추이 (1시간 창)",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 5
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "drawStyle": "points",
+                "pointSize": 6
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
+              "legendFormat": "p50",
+              "queryType": "range"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
+              "legendFormat": "p95",
+              "queryType": "range"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "table",
+          "title": "장애별 처리 시간",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 13
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "options": {
+            "sortBy": [
+              {
+                "displayName": "Value",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                }
+              }
+            }
+          ],
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "expr": "max by (incident_id) (max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]))",
+              "queryType": "instant",
+              "format": "table"
+            }
+          ]
+        }
+      ]
+    }
