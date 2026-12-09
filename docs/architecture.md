@@ -233,6 +233,37 @@ token = boto3.client("rds").generate_db_auth_token(DBHostname=host, Port=5432, D
 psycopg.connect(host=host, dbname="incident", user="incident_app", password=token, sslmode="require")
 ```
 
+## LiteLLM
+
+구성도 v6.1 대로 OpenAI 실제 키는 LiteLLM 하나만 갖고, 매무새와 와치냥은 각자 가상 키로 `http://litellm.watchnyang.svc:4000` 을 부른다. 정의는 `gitops/litellm/`, Argo 앱은 `gitops/apps/litellm.yaml` 이다.
+
+| 비밀 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `watchnyang/openai` | OpenAI 키 문자열 | LiteLLM |
+| `watchnyang/litellm` | `{"master_key", "salt_key"}` JSON | LiteLLM, 키 등록 Job |
+| `watchnyang/ops-llm-key` | 가상 키 문자열 | OPS api, worker. 키 등록 Job |
+| `services/maemusae/llm-key` | 가상 키 문자열 | 매무새 api. 키 등록 Job |
+
+- 가상 키는 Secrets Manager 값 그대로 LiteLLM 에 등록한다. Argo 동기화마다 PostSync Job(`keys.py`)이 없으면 만들고 있으면 모델, 예산, 분당 요청 수를 맞춘다. 예산을 넘으면 LiteLLM 이 422 `budget_exceeded` 로 막는다.
+- 가상 키와 사용량은 ops RDS 의 `litellm` DB(소유자 `litellm_app`)에 있다. LiteLLM 이 시작할 때 스스로 마이그레이션한다. 접속은 IAM 토큰(`IAM_TOKEN_DB_AUTH`)이고 만료 전에 LiteLLM 이 새로 받는다.
+- `salt_key` 는 DB 에 저장하는 값의 암호화 키라 한 번 넣은 뒤 바꾸지 않는다.
+- 본문은 남기지 않는다(`turn_off_message_logging`). 모델로 보내기 전에 이메일, 휴대폰 번호, 주민등록번호, OpenAI, AWS, GitHub 키를 가린다(`pii-mask`).
+- NetworkPolicy 로 maemusae, watchnyang 네임스페이스만 4000 번에 붙을 수 있다.
+
+처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다.
+
+```sh
+aws secretsmanager put-secret-value --secret-id watchnyang/openai \
+  --secret-string "$(aws secretsmanager get-secret-value --secret-id maemusae/openai --query SecretString --output text)"
+aws secretsmanager put-secret-value --secret-id watchnyang/litellm \
+  --secret-string "$(jq -n --arg m "sk-$(openssl rand -hex 24)" --arg s "$(openssl rand -hex 32)" '{master_key: $m, salt_key: $s}')"
+for id in watchnyang/ops-llm-key services/maemusae/llm-key; do
+  aws secretsmanager put-secret-value --secret-id "$id" --secret-string "sk-$(openssl rand -hex 24)"
+done
+```
+
+매무새는 아직 `maemusae/openai` 로 OpenAI 를 직접 부른다. 매무새는 사용자 본인 키로 분석하는 기능이 있어서 OpenAI 주소를 통째로 바꾸면 사용자 키까지 LiteLLM 으로 간다. 서버 키 호출만 LiteLLM 으로 보내는 SERVICE 변경 뒤 `gitops/maemusae` 를 바꾸고 `maemusae/openai` 를 지운다.
+
 ## 자원 정리 문서와 다른 점
 
 | 문서 | 이 레포 | 이유 |

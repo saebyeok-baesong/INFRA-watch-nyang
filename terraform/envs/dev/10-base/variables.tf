@@ -165,6 +165,12 @@ variable "app_secrets" {
   default     = ["api", "openai", "smtp", "discord", "github-rollback-app", "discord-alerts-webhook", "grafana"]
 }
 
+variable "llm_secrets" {
+  description = "LiteLLM 비밀 이름. 값은 사람이 넣는다(docs/architecture.md \"LiteLLM\")"
+  type        = list(string)
+  default     = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "services/maemusae/llm-key"]
+}
+
 variable "security_scan_repositories" {
   description = "보안 스캔 결과를 private 버킷의 security-scans/<저장소 이름>/ 아래에 올릴 GitHub 저장소 (owner/repo)"
   type        = list(string)
