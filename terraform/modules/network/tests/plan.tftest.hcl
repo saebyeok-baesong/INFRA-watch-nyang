@@ -8,6 +8,7 @@ variables {
   public_subnet   = { az = "ap-northeast-2a", cidr = "10.50.200.0/24" }
   private_subnets = { "ap-northeast-2a" = "10.50.0.0/20", "ap-northeast-2c" = "10.50.16.0/20" }
   db_subnets      = { "ap-northeast-2a" = "10.50.100.0/24", "ap-northeast-2c" = "10.50.101.0/24" }
+  rds_access      = { service = "app", ops = "ops" }
 }
 
 # route 는 계산 값이라 plan 에서는 알 수 없다. mock provider 로 apply 한다
@@ -40,7 +41,22 @@ run "always_on_network" {
   }
 
   assert {
-    condition     = aws_vpc_security_group_ingress_rule.rds_from_node.from_port == 5432 && aws_vpc_security_group_ingress_rule.rds_from_node.to_port == 5432
-    error_message = "RDS 는 노드 보안 그룹에서 오는 5432 만 받는다"
+    condition     = alltrue([for r in aws_vpc_security_group_ingress_rule.rds_from_node : r.from_port == 5432 && r.to_port == 5432 && r.ip_protocol == "tcp"])
+    error_message = "RDS 는 5432 만 받는다"
+  }
+
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.rds_from_node["service"].security_group_id == aws_security_group.rds["service"].id
+      && aws_vpc_security_group_ingress_rule.rds_from_node["service"].referenced_security_group_id == aws_security_group.node_role["app"].id
+      && aws_vpc_security_group_ingress_rule.rds_from_node["ops"].security_group_id == aws_security_group.rds["ops"].id
+      && aws_vpc_security_group_ingress_rule.rds_from_node["ops"].referenced_security_group_id == aws_security_group.node_role["ops"].id
+    )
+    error_message = "service RDS 는 app 노드 역할 그룹, ops RDS 는 ops 노드 역할 그룹에서만 받는다"
+  }
+
+  assert {
+    condition     = aws_security_group.node_role["app"].id != aws_security_group.node_role["ops"].id && aws_security_group.rds["service"].id != aws_security_group.rds["ops"].id
+    error_message = "역할 그룹과 RDS 그룹은 서로 다른 그룹이다"
   }
 }
