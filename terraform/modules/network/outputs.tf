@@ -31,6 +31,12 @@ output "node_security_group_id" {
   value = aws_security_group.node.id
 }
 
-output "rds_security_group_id" {
-  value = aws_security_group.rds.id
+output "node_role_security_group_ids" {
+  description = "노드그룹 이름 => 그 노드그룹에만 붙는 보안 그룹"
+  value       = { for k, sg in aws_security_group.node_role : k => sg.id }
+}
+
+output "rds_security_group_ids" {
+  description = "RDS 이름 => 그 RDS 의 보안 그룹"
+  value       = { for k, sg in aws_security_group.rds : k => sg.id }
 }

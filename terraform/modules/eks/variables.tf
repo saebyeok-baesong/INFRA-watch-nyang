@@ -19,8 +19,14 @@ variable "node_subnet_ids_by_az" {
 }
 
 variable "node_security_group_id" {
-  description = "10-base 가 만든 노드 보안 그룹. RDS 가 이 그룹에서 오는 5432 만 받는다"
+  description = "10-base 가 만든 노드 보안 그룹. 모든 노드그룹에 붙는다 (노드 간 통신, NLB 상태 확인)"
   type        = string
+}
+
+variable "node_role_security_group_ids" {
+  description = "노드그룹 이름 => 그 노드그룹에만 더 붙일 보안 그룹 (10-base). RDS 가 이 그룹에서 오는 5432 만 받는다. 없는 노드그룹은 RDS 에 닿지 않는다"
+  type        = map(string)
+  default     = {}
 }
 
 variable "endpoint_public_access_cidrs" {

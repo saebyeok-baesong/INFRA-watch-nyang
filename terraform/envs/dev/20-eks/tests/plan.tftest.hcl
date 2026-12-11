@@ -15,12 +15,13 @@ override_data {
   target = data.terraform_remote_state.base
   values = {
     outputs = {
-      name                     = "maemusae"
-      private_subnet_ids_by_az = { "ap-northeast-2a" = "subnet-priv-a", "ap-northeast-2c" = "subnet-priv-c" }
-      node_security_group_id   = "sg-node"
-      public_subnet_id         = "subnet-pub-a"
-      private_route_table_id   = "rtb-priv"
-      nat_eip_allocation_id    = "eipalloc-0123"
+      name                         = "maemusae"
+      private_subnet_ids_by_az     = { "ap-northeast-2a" = "subnet-priv-a", "ap-northeast-2c" = "subnet-priv-c" }
+      node_security_group_id       = "sg-node"
+      node_role_security_group_ids = { app = "sg-node-app", ops = "sg-node-ops" }
+      public_subnet_id             = "subnet-pub-a"
+      private_route_table_id       = "rtb-priv"
+      nat_eip_allocation_id        = "eipalloc-0123"
       pod_identities = {
         loki    = { namespace = "monitoring", service_account = "loki", role_arn = "arn:aws:iam::123456789012:role/maemusae-loki" }
         ebs-csi = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", role_arn = "arn:aws:iam::123456789012:role/maemusae-ebs-csi" }
@@ -53,6 +54,15 @@ run "default" {
   assert {
     condition     = aws_route.private_nat.route_table_id == "rtb-priv" && aws_route.private_nat.destination_cidr_block == "0.0.0.0/0"
     error_message = "10-base 의 private 라우팅 테이블에 NAT 기본 경로를 더한다"
+  }
+
+  assert {
+    condition = (
+      module.eks.node_role_security_group_ids["app"] == "sg-node-app"
+      && module.eks.node_role_security_group_ids["ops"] == "sg-node-ops"
+      && module.eks.node_role_security_group_ids["platform"] == null
+    )
+    error_message = "RDS 로 가는 역할 보안 그룹은 app, ops 노드에만 하나씩 붙고 platform 에는 붙지 않는다"
   }
 
   assert {

@@ -54,7 +54,7 @@ variable "db_subnets" {
 }
 
 variable "rds_availability_zone" {
-  description = "RDS 를 둘 AZ. app 노드와 같은 AZ 에 둬 AZ 간 전송 요금을 없앤다"
+  description = "databases 에 AZ 를 따로 적지 않은 RDS 를 둘 AZ. service 는 app 노드와 같은 AZ 에 둬 AZ 간 전송 요금을 없앤다"
   type        = string
   default     = "ap-northeast-2a"
 
@@ -65,20 +65,33 @@ variable "rds_availability_zone" {
 }
 
 variable "databases" {
-  description = "RDS PostgreSQL 인스턴스. 키가 식별자 접미사와 DB 이름이 된다. ops 안의 incident, security DB 는 terraform/sql/ops-db-roles.sql 이 만든다"
+  description = <<-EOT
+    RDS PostgreSQL 인스턴스. 키가 식별자 접미사와 DB 이름이 된다. ops 안의 incident, security DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
+    node_group 은 이 RDS 에 접속할 수 있는 유일한 노드그룹이다(RDS 마다 보안 그룹을 따로 둔다).
+    availability_zone 을 바꾸면 인스턴스를 새로 만든다. 이미 있는 RDS 는 docs/runbooks/rds-az-move.md 대로 먼저 옮긴 뒤 바꾼다.
+  EOT
   type = map(object({
+    node_group        = string
+    availability_zone = optional(string)
     instance_class    = optional(string, "db.t4g.micro")
     allocated_storage = optional(number, 20)
     engine_version    = optional(string, "17")
   }))
   default = {
-    service = {}
-    ops     = {}
+    # 서비스(Data Plane). 매무새 api, migrate, account-purge 가 app 노드에서 접속한다
+    service = { node_group = "app" }
+    # 와치냥(Control Plane). 지금은 service 와 같은 2a. 2c 로 가르는 것은 Multi-AZ 검토와 함께 추후 정한다
+    ops = { node_group = "ops" }
   }
 
   validation {
     condition     = contains(keys(var.databases), "ops")
     error_message = "ops 는 빼지 않는다. OPS Pod Identity 의 rds-db:connect 정책이 ops 인스턴스를 가리킨다."
+  }
+
+  validation {
+    condition     = alltrue([for db in values(var.databases) : db.availability_zone == null || contains(keys(var.db_subnets), coalesce(db.availability_zone, "-"))])
+    error_message = "availability_zone 은 db_subnets 의 AZ 중 하나여야 한다."
   }
 }
 

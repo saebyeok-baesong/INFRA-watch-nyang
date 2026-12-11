@@ -144,19 +144,53 @@ resource "aws_vpc_security_group_egress_rule" "node_all" {
   ip_protocol       = "-1"
 }
 
-resource "aws_security_group" "rds" {
-  name        = "${var.name}-rds"
-  description = "PostgreSQL from EKS nodes only"
+# 노드그룹 역할별 보안 그룹. 규칙은 없고 RDS 보안 그룹이 출발지로만 참조한다.
+# 모든 노드가 같이 쓰는 node 그룹에 더해 20-eks 가 해당 노드그룹 시작 템플릿에 붙인다
+resource "aws_security_group" "node_role" {
+  for_each = toset(values(var.rds_access))
+
+  name        = "${var.name}-eks-node-${each.key}"
+  description = "EKS ${each.key} nodes. Source for the RDS that this role may reach"
   vpc_id      = aws_vpc.this.id
 
-  tags = { Name = "${var.name}-rds" }
+  tags = { Name = "${var.name}-eks-node-${each.key}" }
+}
+
+# RDS 마다 보안 그룹을 따로 둔다. service 는 app 노드, ops 는 ops 노드에서만 들어온다.
+# 서비스 쪽이 뚫려도 ops DB(장애 이력, 보안 점검 결과, LiteLLM 키)로 가는 네트워크 경로가 없다
+resource "aws_security_group" "rds" {
+  for_each = var.rds_access
+
+  name        = "${var.name}-rds-${each.key}"
+  description = "PostgreSQL ${each.key} from ${each.value} nodes only"
+  vpc_id      = aws_vpc.this.id
+
+  tags = { Name = "${var.name}-rds-${each.key}" }
+
+  # 이름이 바뀌어 새로 만들 때 RDS 에서 떼기 전에 지우려다 막히지 않게 한다
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "rds_from_node" {
-  security_group_id            = aws_security_group.rds.id
-  referenced_security_group_id = aws_security_group.node.id
+  for_each = var.rds_access
+
+  security_group_id            = aws_security_group.rds[each.key].id
+  referenced_security_group_id = aws_security_group.node_role[each.value].id
   ip_protocol                  = "tcp"
   from_port                    = 5432
   to_port                      = 5432
-  description                  = "PostgreSQL from EKS nodes"
+  description                  = "PostgreSQL from ${each.value} nodes"
+}
+
+# 하나였던 RDS 보안 그룹은 service 것이 된다. 이름이 바뀌어 새로 만들고(create_before_destroy) RDS 에 붙인 뒤 옛 그룹을 지운다
+moved {
+  from = aws_security_group.rds
+  to   = aws_security_group.rds["service"]
+}
+
+moved {
+  from = aws_vpc_security_group_ingress_rule.rds_from_node
+  to   = aws_vpc_security_group_ingress_rule.rds_from_node["service"]
 }

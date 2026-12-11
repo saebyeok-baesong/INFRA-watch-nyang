@@ -4,7 +4,7 @@ import urllib.request
 
 import boto3
 
-# eks.sh 가 매일 ops DB 를 끄고 켤 때 나는 이벤트. 최대 정지 기간(7일)을 넘겨 RDS 가 스스로 켠 RDS-EVENT-0154 는 알린다
+# eks.sh 가 매일 RDS(service, ops)를 끄고 켤 때 나는 이벤트. 최대 정지 기간(7일)을 넘겨 RDS 가 스스로 켠 RDS-EVENT-0154 는 알린다
 SKIP_EVENT_IDS = frozenset({"RDS-EVENT-0087", "RDS-EVENT-0088"})
 
 _webhook_url = None

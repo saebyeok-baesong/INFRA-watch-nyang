@@ -31,6 +31,11 @@ output "node_security_group_id" {
   value = module.network.node_security_group_id
 }
 
+output "node_role_security_group_ids" {
+  description = "노드그룹 이름 => 그 노드그룹 시작 템플릿에 더 붙일 보안 그룹. RDS 접근을 노드그룹별로 가른다"
+  value       = module.network.node_role_security_group_ids
+}
+
 output "pod_identities" {
   description = "키 => namespace, service_account, role_arn"
   value       = module.pod_identity.identities
