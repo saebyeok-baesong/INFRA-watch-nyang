@@ -80,8 +80,8 @@ variable "databases" {
   default = {
     # 서비스(Data Plane). 매무새 api, migrate, account-purge 가 app 노드에서 접속한다
     service = { node_group = "app" }
-    # 와치냥(Control Plane). 감시 대상과 다른 AZ 에 둬 장애 도메인을 가른다
-    ops = { node_group = "ops", availability_zone = "ap-northeast-2c" }
+    # 와치냥(Control Plane). 지금은 service 와 같은 2a. 2c 로 가르는 것은 Multi-AZ 검토와 함께 추후 정한다
+    ops = { node_group = "ops" }
   }
 
   validation {

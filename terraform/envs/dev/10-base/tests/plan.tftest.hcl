@@ -182,8 +182,8 @@ run "rds_wiring" {
   }
 
   assert {
-    condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2c"
-    error_message = "service 는 app 노드와 같은 2a, ops(관제)는 감시 대상과 다른 2c 에 둔다"
+    condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2a"
+    error_message = "RDS 2개 모두 app, ops 노드와 같은 2a 에 둔다. AZ 를 가르는 것은 Multi-AZ 검토와 함께 추후 정한다"
   }
 
   assert {
