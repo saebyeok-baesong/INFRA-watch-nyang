@@ -10,7 +10,8 @@ EKS="$ENV_DIR/20-eks"
 PLATFORM="$ENV_DIR/30-platform"
 NAME="${NAME:-maemusae}"
 REGION="${AWS_REGION:-ap-northeast-2}"
-OPS_DB="$NAME-ops"
+# service, ops RDS 둘 다 코어타임에만 켠다. 클러스터가 없는 시간에는 두 DB 를 쓰는 앱도 없다
+DBS=("$NAME-service" "$NAME-ops")
 
 # 코어타임(KST). UP_AT 은 eks.yml 의 올리기 cron 과 같은 시각이어야 한다
 UP_AT="${UP_AT:-13:40}"
@@ -20,11 +21,11 @@ HOLD_MAX="${HOLD_MAX:-22:00}"
 usage() {
   cat >&2 <<'USAGE'
 usage:
-  eks.sh up                 (평일만) ops DB 시작 -> 20-eks apply -> 노드 Ready -> 30-platform apply
-  eks.sh down               Argo CD 앱 삭제 -> LoadBalancer, PVC, ExternalDNS 레코드 정리 -> 30-platform, 20-eks destroy -> ops DB 정지 -> leftovers
+  eks.sh up                 (평일만) RDS 2대 시작 -> 20-eks apply -> 노드 Ready -> 30-platform apply
+  eks.sh down               Argo CD 앱 삭제 -> LoadBalancer, PVC, ExternalDNS 레코드 정리 -> 30-platform, 20-eks destroy -> RDS 2대 정지 -> leftovers
   eks.sh drain              KUBECONFIG 클러스터에서 down 의 클러스터 안 정리만 한다
   eks.sh leftovers          코어타임 층 리소스가 남았는지 확인한다 (남으면 exit 1)
-  eks.sh sweep              코어타임 밖이고 코어타임 층이나 켜진 ops DB 가 남아 있으면 down (몇 번 돌아도 같은 상태로 수렴)
+  eks.sh sweep              코어타임 밖이고 코어타임 층이나 켜진 RDS 가 남아 있으면 down (몇 번 돌아도 같은 상태로 수렴)
   eks.sh keep-up <요일1-7> <HH:MM> <YYYY-MM-DD> [hold]   지금 클러스터를 유지할 시간인지 (0 = 유지)
   eks.sh connect argocd|grafana|db-service|db-ops   비밀번호를 클립보드에 넣고 포트포워딩을 연다 (Ctrl-C 로 닫는다)
 USAGE
@@ -66,35 +67,43 @@ ensure_endpoint_access() {
   [[ "$status" == Successful ]] || die "endpoint update $id: $status"
 }
 
-ops_db_status() {
-  aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$OPS_DB" \
+db_status() {
+  aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$1" \
     --query 'DBInstances[0].DBInstanceStatus' --output text
 }
 
-# ops DB 는 코어타임에만 켠다. 지금 상태를 먼저 읽고 다를 때만 바꿔서 up, down, sweep 을 다시 돌려도 같은 상태가 된다
-ops_db_up() {
-  local status
-  status="$(ops_db_status)"
-  # 정지 중에는 시작 요청이 실패한다
-  while [[ "$status" == stopping ]]; do
-    sleep 15
-    status="$(ops_db_status)"
+# RDS 는 코어타임에만 켠다. 지금 상태를 먼저 읽고 다를 때만 바꿔서 up, down, sweep 을 다시 돌려도 같은 상태가 된다.
+# 두 대를 먼저 모두 시작시키고 나서 기다려, 기다리는 시간이 한 대분으로 끝나게 한다
+dbs_up() {
+  local db status
+  for db in "${DBS[@]}"; do
+    status="$(db_status "$db")"
+    # 정지 중에는 시작 요청이 실패한다
+    while [[ "$status" == stopping ]]; do
+      sleep 15
+      status="$(db_status "$db")"
+    done
+    if [[ "$status" == stopped ]]; then
+      log "starting $db"
+      aws rds start-db-instance --region "$REGION" --db-instance-identifier "$db" >/dev/null
+    fi
   done
-  if [[ "$status" == stopped ]]; then
-    log "starting $OPS_DB"
-    aws rds start-db-instance --region "$REGION" --db-instance-identifier "$OPS_DB" >/dev/null
-  fi
-  aws rds wait db-instance-available --region "$REGION" --db-instance-identifier "$OPS_DB"
+  for db in "${DBS[@]}"; do
+    aws rds wait db-instance-available --region "$REGION" --db-instance-identifier "$db"
+  done
 }
 
-ops_db_down() {
-  case "$(ops_db_status)" in
-    stopped | stopping) return ;;
-  esac
-  # available 이 아닐 때(시작 중, 백업 중)는 정지 요청이 실패한다
-  aws rds wait db-instance-available --region "$REGION" --db-instance-identifier "$OPS_DB"
-  log "stopping $OPS_DB"
-  aws rds stop-db-instance --region "$REGION" --db-instance-identifier "$OPS_DB" >/dev/null
+dbs_down() {
+  local db
+  for db in "${DBS[@]}"; do
+    case "$(db_status "$db")" in
+      stopped | stopping) continue ;;
+    esac
+    # available 이 아닐 때(시작 중, 백업 중)는 정지 요청이 실패한다
+    aws rds wait db-instance-available --region "$REGION" --db-instance-identifier "$db"
+    log "stopping $db"
+    aws rds stop-db-instance --region "$REGION" --db-instance-identifier "$db" >/dev/null
+  done
 }
 
 kubeconfig() {
@@ -107,7 +116,7 @@ kubeconfig() {
 up() {
   local start=$SECONDS
   (($(TZ=Asia/Seoul date +%u) <= 5)) || die "weekend: core time is weekdays only"
-  ops_db_up
+  dbs_up
   tf_init "$EKS"
   terraform -chdir="$EKS" apply -input=false -auto-approve -lock-timeout=5m -var "caller_cidr=$(caller_cidr)"
   kubeconfig
@@ -193,7 +202,7 @@ down() {
   fi
   tf_init "$EKS"
   terraform -chdir="$EKS" destroy -input=false -auto-approve -lock-timeout=5m -var "caller_cidr=$(caller_cidr)"
-  ops_db_down
+  dbs_down
   log "down took $((SECONDS - start))s"
   leftovers
 }
@@ -252,7 +261,7 @@ sweep() {
   if keep_up "$(TZ=Asia/Seoul date +%u)" "$(TZ=Asia/Seoul date +%H:%M)" "$(TZ=Asia/Seoul date +%F)" "${EKS_HOLD_UNTIL:-}"; then
     log "inside core time (hold: ${EKS_HOLD_UNTIL:-none}), keeping cluster"
   elif leftovers >/dev/null && [[ "$(cluster_status)" == NONE ]]; then
-    ops_db_down
+    dbs_down
     log "outside core time, nothing left"
   else
     down
@@ -283,14 +292,15 @@ connect() {
       exec kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 13000:80 ;;
     db-service | db-ops)
       db="$NAME-${target#db-}"
-      local port=15432
-      [[ $target == db-ops ]] && port=15433
+      local port=15432 role=app
+      [[ $target == db-ops ]] && port=15433 role=ops
       read -r host secret < <(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$db" \
         --query 'DBInstances[0].[Endpoint.Address,MasterUserSecret.SecretArn]' --output text)
       node="$(aws ec2 describe-instances --region "$REGION" \
-        --filters Name=instance-state-name,Values=running "Name=tag:eks:cluster-name,Values=$NAME" "Name=tag:eks:nodegroup-name,Values=*platform*" \
+        --filters Name=instance-state-name,Values=running "Name=tag:eks:cluster-name,Values=$NAME" "Name=tag:eks:nodegroup-name,Values=$role" \
         --query 'Reservations[0].Instances[0].InstanceId' --output text)"
-      [[ $node == i-* ]] || die "no platform node: DB is reachable only while the cluster is up"
+      # RDS 보안 그룹이 그 DB 를 쓰는 노드그룹(service 는 app, ops 는 ops)에서만 받으므로 그 노드를 거친다
+      [[ $node == i-* ]] || die "no $role node: DB is reachable only while the cluster is up"
       # RDS 가 7일마다 바꾸는 마스터 비밀번호. DBeaver 에 저장하지 않고 접속할 때마다 붙여 넣는다
       aws secretsmanager get-secret-value --region "$REGION" --secret-id "$secret" --query SecretString --output text | jq -r .password | secret_to_clipboard "$secret"
       log "localhost:$port  user maemusae  database ${target#db-}  sslmode require"

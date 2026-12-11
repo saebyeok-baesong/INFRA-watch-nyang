@@ -103,15 +103,19 @@ resource "aws_iam_role_policy_attachment" "node" {
 }
 
 # 보안 그룹을 지정하면 EKS 가 클러스터 보안 그룹을 붙이지 않아서 직접 함께 넣는다.
-# 클러스터 보안 그룹은 컨트롤 플레인과 노드 사이 통신을, 노드 보안 그룹(10-base)은 RDS 접근을 연다
+# 클러스터 보안 그룹은 컨트롤 플레인과 노드 사이 통신을, 노드 보안 그룹(10-base)은 노드 간 통신을,
+# 노드그룹 역할 보안 그룹(10-base)은 그 노드그룹이 쓰는 RDS 하나로 가는 접근을 연다 (app -> service, ops -> ops)
 resource "aws_launch_template" "node" {
   for_each = var.node_groups
 
   name = "${var.name}-${each.key}"
-  vpc_security_group_ids = [
-    aws_eks_cluster.this.vpc_config[0].cluster_security_group_id,
-    var.node_security_group_id,
-  ]
+  vpc_security_group_ids = concat(
+    [
+      aws_eks_cluster.this.vpc_config[0].cluster_security_group_id,
+      var.node_security_group_id,
+    ],
+    contains(keys(var.node_role_security_group_ids), each.key) ? [var.node_role_security_group_ids[each.key]] : [],
+  )
 
   metadata_options {
     http_endpoint               = "enabled"

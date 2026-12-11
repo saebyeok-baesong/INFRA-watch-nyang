@@ -1,0 +1,62 @@
+# 탈퇴 계정 개인정보 삭제와 삭제된 매무새 프로젝트 정리 (SERVICE .github/workflows/account-purge.yml 과 같은 명령).
+# service RDS 는 사설 DB 서브넷에 있고 코어타임에만 켜져서 GitHub 러너의 03:00 실행은 닿지 않는다.
+# 그래서 클러스터 안에서 평일 코어타임에 돈다. app 노드라야 RDS 보안 그룹을 통과한다.
+# 하루 이틀 늦어도 보관 기간(기본 365일, 180일)을 넘긴 행이 다음 실행에서 지워질 뿐이라 주말과 휴일에 건너뛰어도 된다.
+# 손으로 한 번 돌리기: kubectl -n maemusae create job --from=cronjob/account-purge account-purge-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: account-purge
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # 13:40 에 클러스터를 올리기 시작해 14:00 쯤 쓸 수 있다. 17:15 일일 집계와 겹치지 않게 15:00 에 돈다
+  schedule: "0 15 * * 1-5"
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  # 클러스터를 늦게 올린 날도 30분 안이면 돈다
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # 원본 파일을 못 지운 프로젝트가 있으면 retention 이 1 로 끝난다. 다시 돌리지 않고 다음 날 이어서 지운다
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: account-purge
+        spec:
+          restartPolicy: Never
+          # S3 원본 삭제에 api 의 Pod Identity(mms/* 읽기, 쓰기, 삭제)를 쓴다
+          serviceAccountName: api
+          nodeSelector:
+            role: app
+          tolerations:
+            - { key: role, operator: Equal, value: app, effect: NoSchedule }
+          securityContext:
+            runAsNonRoot: true
+            # 이미지의 USER 가 이름이라 kubelet 이 비root 인지 확인하지 못한다. UID 를 적는다 (backend/Dockerfile 의 app)
+            runAsUser: 10001
+          containers:
+            - name: purge
+              image: {{ required "gitops/apps/images.yaml 에 api 이 없다" .Values.api }}
+              command:
+                - sh
+                - -c
+                - >-
+                  python -m app.users.purge
+                  && python -m app.auth.cleanup
+                  && python -m app.social.cleanup
+                  && python -m app.features.maemusae.retention --apply
+              envFrom:
+                - configMapRef: { name: api-config }
+                - secretRef: { name: api-secrets }
+                - secretRef: { name: db }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits: { memory: 512Mi }

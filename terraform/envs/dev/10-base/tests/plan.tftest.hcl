@@ -182,8 +182,13 @@ run "rds_wiring" {
   }
 
   assert {
-    condition     = alltrue([for db in module.rds : db.availability_zone == "ap-northeast-2a"])
-    error_message = "RDS 2개 모두 2a 에 둔다"
+    condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2c"
+    error_message = "service 는 app 노드와 같은 2a, ops(관제)는 감시 대상과 다른 2c 에 둔다"
+  }
+
+  assert {
+    condition     = keys(module.network.rds_security_group_ids) == ["ops", "service"] && keys(module.network.node_role_security_group_ids) == ["app", "ops"]
+    error_message = "RDS 마다 보안 그룹을 따로 두고, 접속은 service 는 app 노드, ops 는 ops 노드 역할 그룹에서만 연다"
   }
 
   assert {
@@ -337,7 +342,7 @@ run "trim_lists" {
 
   variables {
     ecr_repositories = { web = "saebyeok-baesong/SERVICE-watch-nyang", ops = "saebyeok-baesong/OPS-watch-nyang" }
-    databases        = { ops = {} }
+    databases        = { ops = { node_group = "ops" } }
   }
 
   assert {
@@ -350,7 +355,7 @@ run "ops_db_required" {
   command = plan
 
   variables {
-    databases = { service = {} }
+    databases = { service = { node_group = "app" } }
   }
 
   expect_failures = [var.databases]
@@ -364,4 +369,14 @@ run "rds_connections_below_max" {
   }
 
   expect_failures = [var.rds_alarm_thresholds]
+}
+
+run "rds_az_must_be_db_subnet" {
+  command = plan
+
+  variables {
+    databases = { service = { node_group = "app" }, ops = { node_group = "ops", availability_zone = "ap-northeast-2b" } }
+  }
+
+  expect_failures = [var.databases]
 }

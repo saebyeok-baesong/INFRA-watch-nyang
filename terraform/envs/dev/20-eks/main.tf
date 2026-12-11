@@ -42,8 +42,10 @@ module "eks" {
   kubernetes_version       = var.kubernetes_version
   private_subnet_ids_by_az = local.base.private_subnet_ids_by_az
   # 경로 ID 를 거쳐 넘겨 노드그룹만 NAT 경로를 기다리게 한다. 컨트롤 플레인은 그동안 먼저 만들어진다
-  node_subnet_ids_by_az        = { for az, id in local.base.private_subnet_ids_by_az : az => id if aws_route.private_nat.id != "" }
-  node_security_group_id       = local.base.node_security_group_id
+  node_subnet_ids_by_az  = { for az, id in local.base.private_subnet_ids_by_az : az => id if aws_route.private_nat.id != "" }
+  node_security_group_id = local.base.node_security_group_id
+  # 10-base 가 아직 이 output 을 내기 전의 state 에서도 plan 이 되게 한다. 그때는 어느 노드도 RDS 에 닿지 않는다
+  node_role_security_group_ids = try(local.base.node_role_security_group_ids, {})
   endpoint_public_access_cidrs = distinct(concat(var.endpoint_allowed_cidrs, [var.caller_cidr]))
   # apply 하는 주체는 bootstrap_cluster_creator_admin_permissions 로 이미 관리자다. 같은 주체로 항목을 또 만들면 충돌한다
   admin_principal_arns = [for arn in var.admin_principal_arns : arn if arn != data.aws_iam_session_context.current.issuer_arn]

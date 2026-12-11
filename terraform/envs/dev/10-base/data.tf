@@ -12,9 +12,9 @@ module "rds" {
   engine_version     = each.value.engine_version
   instance_class     = each.value.instance_class
   allocated_storage  = each.value.allocated_storage
-  availability_zone  = var.rds_availability_zone
+  availability_zone  = coalesce(each.value.availability_zone, var.rds_availability_zone)
   subnet_group_name  = aws_db_subnet_group.this.name
-  security_group_ids = [module.network.rds_security_group_id]
+  security_group_ids = [module.network.rds_security_group_ids[each.key]]
 
   backup_retention_days = var.rds_backup_retention_days
   deletion_protection   = var.rds_deletion_protection

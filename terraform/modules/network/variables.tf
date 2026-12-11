@@ -31,6 +31,11 @@ variable "private_subnets" {
   }
 }
 
+variable "rds_access" {
+  description = "RDS 이름(10-base databases 의 키) => 접속을 허용할 노드그룹 이름. RDS 마다 보안 그룹을 따로 만든다"
+  type        = map(string)
+}
+
 variable "db_subnets" {
   description = "AZ => DB 서브넷 CIDR (RDS). RDS 서브넷 그룹이 AZ 2개를 요구한다"
   type        = map(string)

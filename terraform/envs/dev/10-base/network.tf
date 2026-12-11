@@ -7,4 +7,5 @@ module "network" {
   public_subnet   = var.public_subnet
   private_subnets = var.private_subnets
   db_subnets      = var.db_subnets
+  rds_access      = { for k, db in var.databases : k => db.node_group }
 }
