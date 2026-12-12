@@ -32,8 +32,8 @@ kubectl -n maemusae exec deploy/api -- python -c "import os, sqlalchemy as s; e 
 배포하려던 이미지의 마지막 리비전(head). SERVICE 저장소에서 그 이미지의 커밋으로 확인한다
 
 ```bash
-git -C SERVICE-watch-nyang checkout <이미지 커밋>
-cd SERVICE-watch-nyang/backend && uv run alembic heads && uv run alembic history -r <DB 리비전>:heads
+git -C SERVICE-maemusae checkout <이미지 커밋>
+cd SERVICE-maemusae/backend && uv run alembic heads && uv run alembic history -r <DB 리비전>:heads
 ```
 
 ## 2. 어느 상황인지 고른다

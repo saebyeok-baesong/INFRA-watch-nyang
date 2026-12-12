@@ -144,8 +144,8 @@ variable "ecr_repositories" {
   description = "ECR 저장소 이름 => 그 저장소에 push 할 GitHub 저장소 (owner/repo). 줄을 지우면 저장소와 push 권한이 같이 빠진다"
   type        = map(string)
   default = {
-    web = "saebyeok-baesong/SERVICE-watch-nyang"
-    api = "saebyeok-baesong/SERVICE-watch-nyang"
+    web = "saebyeok-baesong/SERVICE-maemusae"
+    api = "saebyeok-baesong/SERVICE-maemusae"
     ops = "saebyeok-baesong/OPS-watch-nyang"
   }
 }
@@ -160,9 +160,9 @@ variable "github_oidc_repositories" {
   description = "GitHub 저장소(owner/repo) => OIDC sub 에 나오는 이름(owner@ID/repo@ID). 새 저장소는 sub 에 숫자 ID 가 붙는다. 값은 gh api repos/<owner>/<repo>/actions/oidc/customization/sub 의 sub_claim_prefix 에서 repo: 를 뺀 것"
   type        = map(string)
   default = {
-    "saebyeok-baesong/SERVICE-watch-nyang" = "saebyeok-baesong@360727125/SERVICE-watch-nyang@1469676846"
-    "saebyeok-baesong/OPS-watch-nyang"     = "saebyeok-baesong@360727125/OPS-watch-nyang@1470288960"
-    "saebyeok-baesong/INFRA-watch-nyang"   = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
+    "saebyeok-baesong/SERVICE-maemusae"  = "saebyeok-baesong@360727125/SERVICE-maemusae@1469676846"
+    "saebyeok-baesong/OPS-watch-nyang"   = "saebyeok-baesong@360727125/OPS-watch-nyang@1470288960"
+    "saebyeok-baesong/INFRA-watch-nyang" = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
   }
 }
 
@@ -188,7 +188,7 @@ variable "security_scan_repositories" {
   description = "보안 스캔 결과를 private 버킷의 security-scans/<저장소 이름>/ 아래에 올릴 GitHub 저장소 (owner/repo)"
   type        = list(string)
   default = [
-    "saebyeok-baesong/SERVICE-watch-nyang",
+    "saebyeok-baesong/SERVICE-maemusae",
     "saebyeok-baesong/OPS-watch-nyang",
     "saebyeok-baesong/INFRA-watch-nyang",
   ]
