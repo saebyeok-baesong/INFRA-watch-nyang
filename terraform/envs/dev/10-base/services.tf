@@ -59,11 +59,16 @@ resource "aws_route53_record" "ses_dkim" {
   records = ["${aws_sesv2_email_identity.report[0].dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
 }
 
-# NLB 의 TLS 리스너가 쓸 인증서. 검증 레코드를 남겨 두어야 자동 갱신된다
-resource "aws_acm_certificate" "this" {
-  count = var.ses_domain != "" && var.route53_zone_id != "" ? 1 : 0
+locals {
+  # 매무새와 와치냥 Web. 한 인증서에 이름을 더하면 새로 만들어져 ARN 이 바뀐다. Traefik 이 ARN 을 적어 두고 있어 따로 만든다
+  certificate_domains = var.ses_domain != "" && var.route53_zone_id != "" ? [var.ses_domain, "ops.${var.ses_domain}"] : []
+}
 
-  domain_name       = var.ses_domain
+# 로드밸런서의 TLS 리스너가 쓸 인증서. 검증 레코드를 남겨 두어야 자동 갱신된다
+resource "aws_acm_certificate" "this" {
+  count = length(local.certificate_domains)
+
+  domain_name       = local.certificate_domains[count.index]
   validation_method = "DNS"
 
   lifecycle {
@@ -75,17 +80,17 @@ resource "aws_route53_record" "acm_validation" {
   count = length(aws_acm_certificate.this)
 
   zone_id = var.route53_zone_id
-  name    = tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_name
-  type    = tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_type
+  name    = tolist(aws_acm_certificate.this[count.index].domain_validation_options)[0].resource_record_name
+  type    = tolist(aws_acm_certificate.this[count.index].domain_validation_options)[0].resource_record_type
   ttl     = 300
-  records = [tolist(aws_acm_certificate.this[0].domain_validation_options)[0].resource_record_value]
+  records = [tolist(aws_acm_certificate.this[count.index].domain_validation_options)[0].resource_record_value]
 }
 
 resource "aws_acm_certificate_validation" "this" {
   count = length(aws_acm_certificate.this)
 
-  certificate_arn         = aws_acm_certificate.this[0].arn
-  validation_record_fqdns = [aws_route53_record.acm_validation[0].fqdn]
+  certificate_arn         = aws_acm_certificate.this[count.index].arn
+  validation_record_fqdns = [aws_route53_record.acm_validation[count.index].fqdn]
 }
 
 resource "aws_sns_topic" "alerts" {

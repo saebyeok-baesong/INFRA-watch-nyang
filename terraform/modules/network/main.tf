@@ -11,13 +11,15 @@ resource "aws_default_security_group" "this" {
 }
 
 resource "aws_subnet" "public" {
-  vpc_id            = aws_vpc.this.id
-  availability_zone = var.public_subnet.az
-  cidr_block        = var.public_subnet.cidr
+  for_each = var.public_subnets
 
-  # AWS Load Balancer Controller 가 이 태그로 인터넷용 NLB 를 둘 서브넷을 찾는다
+  vpc_id            = aws_vpc.this.id
+  availability_zone = each.key
+  cidr_block        = each.value
+
+  # AWS Load Balancer Controller 가 이 태그로 인터넷용 로드밸런서를 둘 서브넷을 찾는다
   tags = {
-    Name                     = "${var.name}-public-${var.public_subnet.az}"
+    Name                     = "${var.name}-public-${each.key}"
     "kubernetes.io/role/elb" = "1"
   }
 }
@@ -71,7 +73,9 @@ resource "aws_route_table" "public" {
 }
 
 resource "aws_route_table_association" "public" {
-  subnet_id      = aws_subnet.public.id
+  for_each = aws_subnet.public
+
+  subnet_id      = each.value.id
   route_table_id = aws_route_table.public.id
 }
 
@@ -131,7 +135,7 @@ resource "aws_vpc_security_group_ingress_rule" "node_self" {
 
 resource "aws_vpc_security_group_ingress_rule" "node_from_public" {
   security_group_id = aws_security_group.node.id
-  cidr_ipv4         = var.public_subnet.cidr
+  cidr_ipv4         = var.public_subnets[var.nlb_availability_zone]
   ip_protocol       = "tcp"
   from_port         = 0
   to_port           = 65535
@@ -182,6 +186,17 @@ resource "aws_vpc_security_group_ingress_rule" "rds_from_node" {
   from_port                    = 5432
   to_port                      = 5432
   description                  = "PostgreSQL from ${each.value} nodes"
+}
+
+# 하나였던 퍼블릭 서브넷은 2a 것이 된다. 새로 만들지 않고 state 주소만 옮긴다
+moved {
+  from = aws_subnet.public
+  to   = aws_subnet.public["ap-northeast-2a"]
+}
+
+moved {
+  from = aws_route_table_association.public
+  to   = aws_route_table_association.public["ap-northeast-2a"]
 }
 
 # 하나였던 RDS 보안 그룹은 service 것이 된다. 이름이 바뀌어 새로 만들고(create_before_destroy) RDS 에 붙인 뒤 옛 그룹을 지운다

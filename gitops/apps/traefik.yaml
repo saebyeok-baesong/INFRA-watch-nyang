@@ -12,7 +12,7 @@ spec:
     targetRevision: 42.4.3
     helm:
       valuesObject:
-        # 퍼블릭 서브넷(NLB)이 2a 하나라 같은 AZ 의 app 노드에 둔다. 2c 의 platform 노드에 두면 NLB 가 켜지지 않은 AZ 의 대상이 된다
+        # NLB 를 2a 에만 두므로 같은 AZ 의 app 노드에 둔다. 2c 의 platform 노드에 두면 NLB 가 켜지지 않은 AZ 의 대상이 된다
         nodeSelector:
           role: app
         tolerations:
@@ -20,8 +20,10 @@ spec:
         service:
           annotations:
             service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+            # 적지 않으면 LB Controller 가 퍼블릭 2c 에도 NLB 를 둔다. 2c 에는 Traefik 이 없고 노드 보안 그룹도 2a 만 연다
+            service.beta.kubernetes.io/aws-load-balancer-subnets: maemusae-public-ap-northeast-2a
             service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
-            # 10-base output certificate_arn. NLB 가 TLS 를 풀고 Traefik 까지 다시 암호화한다(Traefik 자체 서명 인증서)
+            # 10-base output certificate_arns 의 watchnyang.click. NLB 가 TLS 를 풀고 Traefik 까지 다시 암호화한다(Traefik 자체 서명 인증서)
             service.beta.kubernetes.io/aws-load-balancer-ssl-cert: arn:aws:acm:ap-northeast-2:646170419715:certificate/4b56833c-e8ab-49fa-8fd9-7741db2c50bc
             service.beta.kubernetes.io/aws-load-balancer-ssl-ports: "443"
             service.beta.kubernetes.io/aws-load-balancer-backend-protocol: ssl
