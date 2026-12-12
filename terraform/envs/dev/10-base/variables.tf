@@ -85,8 +85,8 @@ variable "databases" {
   }
 
   validation {
-    condition     = contains(keys(var.databases), "ops")
-    error_message = "ops 는 빼지 않는다. OPS Pod Identity 의 rds-db:connect 정책이 ops 인스턴스를 가리킨다."
+    condition     = alltrue([for k in ["service", "ops"] : contains(keys(var.databases), k)])
+    error_message = "service 와 ops 는 빼지 않는다. LiteLLM 과 OPS 의 rds-db:connect 정책이 두 인스턴스를 가리킨다."
   }
 
   validation {
@@ -175,7 +175,7 @@ variable "ecr_push_ref" {
 variable "app_secrets" {
   description = "Secrets Manager 비밀. <name>/<항목> 이름으로 만든다. 값은 사람이 CLI 로 넣고 External Secrets 가 클러스터로 옮긴다"
   type        = list(string)
-  default     = ["api", "openai", "smtp", "discord", "github-rollback-app", "discord-alerts-webhook", "grafana", "argocd"]
+  default     = ["api", "openai", "smtp", "discord", "github-rollback-app", "discord-alerts-webhook", "grafana", "argocd", "litellm"]
 }
 
 variable "llm_secrets" {

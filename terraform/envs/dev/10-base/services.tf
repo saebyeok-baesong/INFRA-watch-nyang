@@ -31,7 +31,7 @@ resource "aws_secretsmanager_secret" "app" {
   name = "${var.name}/${each.key}"
 }
 
-# LiteLLM 키(구성도 v6.1). 실제 OpenAI 키는 watchnyang/openai 하나에만 두고, 서비스는 각자 가상 키를 받는다
+# LiteLLM 키. 실제 OpenAI 키는 LiteLLM 만 읽고(와치냥 watchnyang/openai, 매무새 maemusae/openai), 앱은 가상 키를 받는다
 resource "aws_secretsmanager_secret" "llm" {
   for_each = toset(var.llm_secrets)
 

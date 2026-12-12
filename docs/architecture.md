@@ -92,7 +92,7 @@ terraform/
 | 키 | namespace/서비스 계정 | 권한 |
 | --- | --- | --- |
 | `aws-load-balancer-controller` | `kube-system/aws-load-balancer-controller` | 업스트림 v3.6.3 정책 그대로 |
-| `external-secrets` | `external-secrets/external-secrets` | `maemusae/*` 비밀과 RDS 마스터 비밀 읽기 |
+| `external-secrets` | `external-secrets/external-secrets` | `maemusae/*`, `watchnyang/*`, `services/maemusae/*` 비밀과 RDS 마스터 비밀 읽기, 서비스별 비밀 읽기 역할로 바꿔 쓰기(아래 "서비스별 비밀 읽기 역할") |
 | `loki` | `monitoring/loki` | private 버킷 `loki/` 읽기, 쓰기, 삭제 |
 | `grafana` | `monitoring/kube-prometheus-stack-grafana` | CloudWatch 지표와 알람 읽기(RDS, 클러스터 밖 점검 차트) |
 | `api` | `maemusae/api` | public 버킷 전체와 private 버킷 `mms/` 읽기, 쓰기, 삭제 |
@@ -100,9 +100,22 @@ terraform/
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |
 | `ops-api` | `watchnyang/ops-api` | 통합 API. ops DB 에 `ingest_app` 으로 IAM 접속 |
 | `ops-migrate` | `watchnyang/ops-migrate` | OPS migrate Job. ops DB 에 `watchnyang_owner` 로 IAM 접속 |
+| `service-litellm` | `maemusae/litellm` | 매무새 LiteLLM. service DB 에 `litellm_app` 으로 IAM 접속 |
 | `ops-worker` | `watchnyang/ops-worker` | ops DB 에 `worker_app` 으로 IAM 접속, private 버킷 `security-scans/` 목록과 객체 읽기 |
 
 승인 봇(`ops-approvals`)은 통합 API 만 부르므로 AWS 역할도 DB 계정도 없습니다.
+
+## 서비스별 비밀 읽기 역할
+
+External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀을 읽습니다. 매무새 네임스페이스에서 와치냥의 OpenAI 키를, 와치냥에서 매무새 DB 비밀번호를 가져올 수 없게 하려는 것입니다. 어느 비밀을 어느 서비스가 읽는지는 `10-base/iam.tf` 의 `local.service_secrets` 에 적습니다. 비밀을 더하고 여기에 적지 않으면 테스트가 실패합니다.
+
+| 역할 | 읽는 비밀 |
+| --- | --- |
+| `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀 |
+| `maemusae-secrets-watchnyang` | `watchnyang/*` 3개, `maemusae/discord`, `maemusae/github-rollback-app`, `services/maemusae/llm-key`(매무새 LiteLLM 으로 옮길 때까지) |
+| `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook` |
+
+**아직 나뉘지 않았습니다.** 지금 `SecretStore` 는 모두 컨트롤러의 역할을 그대로 쓰고, 그 역할은 모든 비밀을 읽습니다. `SecretStore` 의 `provider.aws.role` 에 위 역할을 적고 모든 비밀이 `SecretSynced` 인지 본 뒤, 컨트롤러 역할에서 비밀 읽기를 뺍니다. 그때부터 나뉩니다.
 
 ## 보안 스캔 업로드
 
@@ -247,6 +260,10 @@ token = boto3.client("rds").generate_db_auth_token(DBHostname=host, Port=5432, D
 psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=token, sslmode="require")
 ```
 
+### service DB 역할 만들기
+
+매무새 LiteLLM 은 service 인스턴스의 `litellm` DB 에 `litellm_app` 으로 접속합니다. `terraform/sql/service-db-roles.sql` 이 만듭니다. 위 명령에서 `.ops` 를 `.service` 로, `ops-db-roles` 를 `service-db-roles` 로, `PGDATABASE=ops` 를 `PGDATABASE=service` 로 바꾸고, `--overrides` 의 노드 역할 `ops` 두 곳을 `app` 으로 바꿔 실행합니다. service DB 는 app 노드에서 오는 접속만 받습니다.
+
 ## LiteLLM
 
 구성도 v6.1 대로 OpenAI 실제 키는 LiteLLM 하나만 갖고, 매무새와 와치냥은 각자 가상 키로 `http://litellm.watchnyang.svc:4000` 을 부른다. 정의는 `gitops/litellm/`, Argo 앱은 `gitops/apps/litellm.yaml` 이다.
@@ -276,7 +293,7 @@ for id in watchnyang/ops-llm-key services/maemusae/llm-key; do
 done
 ```
 
-매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 되돌릴 때를 위해 며칠 두었다가 지운다.
+매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 지우지 않는다. 매무새 LiteLLM 을 따로 띄울 때 그 실제 키로 쓴다. `maemusae/litellm` 은 그 LiteLLM 의 `{"master_key", "salt_key"}` JSON 이고 아직 비어 있다.
 
 ## 자원 정리 문서와 다른 점
 
