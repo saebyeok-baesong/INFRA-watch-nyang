@@ -8,3 +8,8 @@ output "identities" {
     }
   }
 }
+
+output "policies" {
+  description = "키 => 역할에 붙는 인라인 정책 JSON"
+  value       = { for k, p in aws_iam_role_policy.this : k => p.policy }
+}

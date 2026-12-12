@@ -18,7 +18,7 @@ run "no_domain" {
 
   assert {
     condition     = keys(module.rds) == ["ops", "service"]
-    error_message = "service 와 ops DB 2개. incident, security 는 ops 안의 DB 다"
+    error_message = "service 와 ops DB 2개. watchnyang, litellm 은 ops 안의 DB 다"
   }
 
   assert {
@@ -42,7 +42,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops", "ops-migrate", "ops-security-ingest"]
+    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops-api", "ops-migrate", "ops-worker"]
     error_message = "Route53 영역이 없으면 ExternalDNS 역할을 만들지 않는다"
   }
 
@@ -92,21 +92,8 @@ run "no_domain" {
   }
 
   assert {
-    condition     = module.pod_identity.identities["ops-security-ingest"].namespace == "watchnyang" && module.pod_identity.identities["ops-security-ingest"].service_account == "ops-security-ingest"
-    error_message = "스캔 수집기는 watchnyang/ops-security-ingest"
-  }
-
-  assert {
-    condition     = module.pod_identity.identities["ops"].namespace == "watchnyang" && module.pod_identity.identities["ops"].service_account == "ops"
-    error_message = "OPS 앱은 watchnyang/ops"
-  }
-
-  assert {
-    condition = (
-      jsondecode(templatefile("${local.policy_dir}/ops.json.tftpl", merge(local.policy_vars, { ops_dbuser_arn = "U" }))).Statement[0].Resource == ["U/incident_app", "U/security_app"]
-      && jsondecode(templatefile("${local.policy_dir}/ops-migrate.json.tftpl", merge(local.policy_vars, { ops_dbuser_arn = "U" }))).Statement[0].Resource == ["U/incident_owner", "U/security_app"]
-    )
-    error_message = "incident 소유자(incident_owner)로는 migrate Job 만 접속한다. 앱은 incident_app"
+    condition     = alltrue([for k in ["ops-api", "ops-worker", "ops-migrate"] : module.pod_identity.identities[k].namespace == "watchnyang" && module.pod_identity.identities[k].service_account == k])
+    error_message = "OPS 프로그램마다 watchnyang 의 자기 서비스 계정을 쓴다"
   }
 
   assert {
@@ -254,6 +241,21 @@ run "private_prefixes" {
     values          = { master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-service" }] }
   }
 
+  # 정책 파일이 아니라 역할에 붙는 정책을 본다. 프로그램이 다른 계정으로 접속할 수 있게 되면 여기서 걸린다
+  assert {
+    condition = jsonencode({
+      for k, p in module.pod_identity.policies : k => flatten([
+        for st in jsondecode(p).Statement : [for r in flatten([st.Resource]) : trimprefix(r, "arn:aws:rds-db:ap-northeast-2:123456789012:dbuser:db-OPS/")] if contains(flatten([st.Action]), "rds-db:connect")
+      ]) if strcontains(p, "rds-db:connect")
+      }) == jsonencode({
+      litellm     = ["litellm_app"]
+      ops-api     = ["ingest_app"]
+      ops-migrate = ["watchnyang_owner"]
+      ops-worker  = ["worker_app"]
+    })
+    error_message = "DB 계정은 프로그램마다 하나다. 쓰기 계정 ingest_app 은 ops-api 만 쓰고, 승인 봇은 DB 에 접속하지 못한다"
+  }
+
   assert {
     condition = alltrue([
       for repo, p in aws_iam_role_policy.scan_upload : jsondecode(p.policy).Statement == [{
@@ -272,7 +274,7 @@ run "private_prefixes" {
 
   assert {
     condition = alltrue([
-      for f, prefix in { "api.json.tftpl" = "mms/*", "loki.json.tftpl" = "loki/*", "ops-security-ingest.json.tftpl" = "security-scans/*" } :
+      for f, prefix in { "api.json.tftpl" = "mms/*", "loki.json.tftpl" = "loki/*", "ops-worker.json.tftpl" = "security-scans/*" } :
       contains([for st in jsondecode(templatefile("${local.policy_dir}/${f}", local.policy_vars)).Statement : try(st.Condition.StringLike["s3:prefix"], null) if st.Resource == "arn:aws:s3:::maemusae-private-123456789012"], [prefix])
     ])
     error_message = "private 버킷 목록은 자기 접두사로만 볼 수 있다"
@@ -284,8 +286,8 @@ run "private_prefixes" {
   }
 
   assert {
-    condition     = jsondecode(templatefile("${local.policy_dir}/loki.json.tftpl", local.policy_vars)).Statement[1].Resource == "arn:aws:s3:::maemusae-private-123456789012/loki/*" && jsondecode(templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars)).Statement[1].Resource == "arn:aws:s3:::maemusae-private-123456789012/security-scans/*"
-    error_message = "loki 는 loki/, 스캔 수집기는 security-scans/ 객체만"
+    condition     = jsondecode(templatefile("${local.policy_dir}/loki.json.tftpl", local.policy_vars)).Statement[1].Resource == "arn:aws:s3:::maemusae-private-123456789012/loki/*" && jsondecode(templatefile("${local.policy_dir}/ops-worker.json.tftpl", local.policy_vars)).Statement[1].Resource == "arn:aws:s3:::maemusae-private-123456789012/security-scans/*"
+    error_message = "loki 는 loki/, worker 는 security-scans/ 객체만"
   }
 }
 

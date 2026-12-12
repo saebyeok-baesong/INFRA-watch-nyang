@@ -29,10 +29,11 @@ module "pod_identity" {
       grafana                      = { namespace = "monitoring", service_account = "kube-prometheus-stack-grafana", policy_json = file("${local.policy_dir}/grafana-cloudwatch.json") }
       api                          = { namespace = "maemusae", service_account = "api", policy_json = templatefile("${local.policy_dir}/api.json.tftpl", local.policy_vars) }
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
-      ops-security-ingest          = { namespace = "watchnyang", service_account = "ops-security-ingest", policy_json = templatefile("${local.policy_dir}/ops-security-ingest.json.tftpl", local.policy_vars) }
-      ops                          = { namespace = "watchnyang", service_account = "ops", policy_json = templatefile("${local.policy_dir}/ops.json.tftpl", local.policy_vars) }
-      litellm                      = { namespace = "watchnyang", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/litellm.json.tftpl", local.policy_vars) }
-      ops-migrate                  = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
+      ops-worker                   = { namespace = "watchnyang", service_account = "ops-worker", policy_json = templatefile("${local.policy_dir}/ops-worker.json.tftpl", local.policy_vars) }
+      # 승인 봇(ops-approvals)은 통합 API 만 부르고 AWS 권한이 없어 여기에 없다
+      ops-api     = { namespace = "watchnyang", service_account = "ops-api", policy_json = templatefile("${local.policy_dir}/ops-api.json.tftpl", local.policy_vars) }
+      litellm     = { namespace = "watchnyang", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/litellm.json.tftpl", local.policy_vars) }
+      ops-migrate = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
     },
     var.route53_zone_id == "" ? {} : {
       external-dns = { namespace = "external-dns", service_account = "external-dns", policy_json = templatefile("${local.policy_dir}/external-dns.json.tftpl", local.policy_vars) }

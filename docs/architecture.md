@@ -50,7 +50,7 @@ terraform/
 | §4.1 나머지 (kube-bench, metrics-server) | gitops 예정 | |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
 | §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
-| §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 incident, security DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
+| §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 watchnyang, litellm DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
 | 문서에 없음. RDS 이벤트 알림 | 10-base | `aws_db_event_subscription.rds` → `aws_sns_topic.alerts` |
 | 문서에 없음. 경보 Discord 전달 | 10-base | `aws_lambda_function.discord_alerts` (코드 `terraform/lambda/discord-alerts/main.py`), `aws_sns_topic_subscription.alerts_discord`, `aws_cloudwatch_log_group.discord_alerts`. 정책은 `iam/policies/discord-alerts.json.tftpl` |
 | 문서에 없음. 클러스터 전체 장애 감지 | 10-base | `envs/dev/10-base/probe.tf`. EventBridge Scheduler 가 평일 KST 5분마다 `aws_lambda_function.coretime_probe` (코드 `terraform/lambda/coretime-probe/main.py`)를 부르고, 함수는 코어타임 창(변수 `coretime_probe`, 14:10~17:25)에만 `https://<ses_domain>/`, `/api/auth/terms` 를 열어 지표 `WatchNyang/Probe Healthy` 를 남긴다. `aws_cloudwatch_metric_alarm.coretime_probe` 가 10분 연속 실패에 `aws_sns_topic.alerts` 로 보낸다. 정책은 `iam/policies/coretime-probe*.json.tftpl`. 와치냥이 클러스터 안에 있어 클러스터가 멈추면 알리지 못하는 부분을 메운다 |
@@ -98,13 +98,15 @@ terraform/
 | `api` | `maemusae/api` | public 버킷 전체와 private 버킷 `mms/` 읽기, 쓰기, 삭제 |
 | `ebs-csi` | `kube-system/ebs-csi-controller-sa` | `AmazonEBSCSIDriverPolicy` |
 | `external-dns` | `external-dns/external-dns` | `route53_zone_id` 영역의 레코드 변경. 영역 ID 가 있을 때만 만든다 |
-| `ops-security-ingest` | `watchnyang/ops-security-ingest` | private 버킷 `security-scans/` 목록과 객체 읽기, ops DB 에 `security_app` 으로 IAM 접속 |
-| `ops-migrate` | `watchnyang/ops-migrate` | OPS migrate Job. ops DB 에 `incident_owner`(incident 소유자), `security_app` 으로 IAM 접속 |
-| `ops` | `watchnyang/ops` | ops DB 에 `incident_app`, `security_app` 으로 IAM 접속. api 는 kube-bench 결과를 security DB 에 쓰고, worker 는 매일 security DB 를 읽어 보안 보고를 올린다 |
+| `ops-api` | `watchnyang/ops-api` | 통합 API. ops DB 에 `ingest_app` 으로 IAM 접속 |
+| `ops-migrate` | `watchnyang/ops-migrate` | OPS migrate Job. ops DB 에 `watchnyang_owner` 로 IAM 접속 |
+| `ops-worker` | `watchnyang/ops-worker` | ops DB 에 `worker_app` 으로 IAM 접속, private 버킷 `security-scans/` 목록과 객체 읽기 |
+
+승인 봇(`ops-approvals`)은 통합 API 만 부르므로 AWS 역할도 DB 계정도 없습니다.
 
 ## 보안 스캔 업로드
 
-SERVICE, OPS, INFRA 의 CI 가 스캔 결과 JSON 을 `maemusae-private-<계정 ID>` 버킷의 `security-scans/` 아래에 올리고, watchnyang namespace 의 `ops-security-ingest` 가 읽습니다. 이 이름과 키 형식은 OPS, SPEC 과 맞춘 계약입니다.
+SERVICE, OPS, INFRA 의 CI 가 스캔 결과 JSON 을 `maemusae-private-<계정 ID>` 버킷의 `security-scans/` 아래에 올리고, watchnyang namespace 의 `ops-worker` 가 읽습니다. worker 는 읽은 결과를 통합 API 로 보내 저장합니다. 이 이름과 키 형식은 OPS, SPEC 과 맞춘 계약입니다.
 
 - 객체 키는 `security-scans/<저장소>/<도구>/<YYYY-MM-DD>/<github_run_id>.json` 입니다. `<저장소>` 는 `SERVICE-maemusae`, `OPS-watch-nyang`, `INFRA-watch-nyang` 중 하나입니다.
 - 저장소마다 역할 `maemusae-gha-scan-<저장소 이름 소문자>` 가 있고, 자기 `security-scans/<저장소>/*` 아래에만 `s3:PutObject` 할 수 있습니다. 다른 저장소의 결과를 덮어쓰거나 읽지 못합니다.
@@ -152,7 +154,7 @@ ECR push 역할에 이 권한을 더하지 않고 역할을 따로 둔 이유는
 
 **RDS 비밀번호는 RDS 가 관리합니다.** `manage_master_user_password = true` 라 비밀번호가 Terraform state 에 남지 않고, Secrets Manager 에 `rds!db-...` 이름으로 생깁니다. External Secrets 가 이 비밀을 읽어 앱에 넘깁니다.
 
-**pgvector 는 ops DB 역할 SQL 이 켭니다.** RDS PostgreSQL 은 pgvector 를 기본으로 담고 있어 파라미터 그룹을 바꿀 필요가 없습니다. incident DB 의 소유자 `incident_app` 은 `rds_superuser` 가 아니라서, `terraform/sql/ops-db-roles.sql` 이 마스터 사용자로 incident DB 에 `CREATE EXTENSION IF NOT EXISTS vector` 를 실행합니다. OPS 마이그레이션은 확장이 있다고 보고 테이블만 만듭니다.
+**pgvector 와 pg_trgm 은 ops DB 역할 SQL 이 켭니다.** RDS PostgreSQL 은 둘 다 기본으로 담고 있어 파라미터 그룹을 바꿀 필요가 없습니다. watchnyang DB 의 소유자 `watchnyang_owner` 는 `rds_superuser` 가 아니라서, `terraform/sql/ops-db-roles.sql` 이 마스터 사용자로 `public` 스키마에 만듭니다. OPS 마이그레이션은 확장이 있다고 보고 테이블만 만듭니다.
 
 **ExternalDNS 는 `policy=sync` 입니다.** 기본값 `upsert-only` 는 Service 를 지워도 레코드를 남깁니다. `eks.sh down` 은 Service 를 지운 뒤 ExternalDNS 소유 TXT 레코드가 영역에서 사라질 때까지 기다리고 나서 30-platform 을 지웁니다.
 
@@ -210,9 +212,20 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. OPS 의 incident, security 는 ops 인스턴스 안의 DB 두 개입니다. incident 의 소유자는 `incident_owner` 이고 앱은 `incident_app` 으로 접속합니다. security 의 소유자는 `security_app` 입니다. 모든 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. `rds-db:connect` 는 다음처럼 나뉩니다. `watchnyang/ops`(api, worker)는 `incident_app`, `security_app`, `watchnyang/ops-migrate`(migrate Job)는 `incident_owner`, `security_app`, `watchnyang/ops-security-ingest` 는 `security_app` 하나입니다. 서로의 DB 에는 CONNECT 권한도 없습니다.
+RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있습니다. 와치냥 데이터는 `watchnyang` 에, LiteLLM 의 키와 사용량은 `litellm` 에 있습니다. `watchnyang` 은 스키마 `incident`, `security`, `langgraph` 로 나눕니다.
 
-incident 는 소유와 앱 계정을 나눴습니다. 앱이 소유자면 테이블 권한을 스스로 되돌릴 수 있어서, OPS 설계의 "INSERT 만" 테이블(`inf_incident_history`, `inf_action_click`, `llm_calls`)을 DB 가 막지 못합니다. 테이블은 migrate Job 이 `incident_owner` 로 만들고, 같은 Job 이 `incident_app` 에 테이블마다 권한을 줍니다. 이 SQL 은 역할, 소유, CONNECT 만 다룹니다. 예전에 `incident_app` 이 소유하던 DB 는 이 SQL 을 다시 실행하면 `incident_owner` 로 옮겨지고, 그 뒤 migrate Job 이 한 번 돌기 전까지 앱은 테이블을 읽지 못합니다.
+모든 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. 프로그램마다 자기 역할로만 접속합니다.
+
+| DB 역할 | `incident`, `security` | `langgraph` | 접속하는 서비스 계정 | 최대 연결 |
+| --- | --- | --- | --- | --- |
+| `ingest_app` | 읽기, 쓰기 | 없음 | `ops-api` | 16 |
+| `worker_app` | 읽기 | 읽기, 쓰기 | `ops-worker` | 12 |
+| `web_app` | 읽기 | 없음 | 와치냥 Web 을 만들 때 정한다 | 8 |
+| `watchnyang_owner` | 소유자 | 소유자 | `ops-migrate` | 2 |
+
+이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 을 더해 58 이고 `max_connections` 는 79 입니다.
+
+예전에 만든 `incident`, `security` DB 는 지우지 않습니다. 접속할 수 있는 IAM 정책은 없습니다. 데이터를 확인한 뒤 따로 지웁니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 platform 노드의 일회용 psql Pod 로 실행합니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -230,8 +243,8 @@ dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
 OPS 앱은 접속할 때마다 IAM 인증 토큰을 새로 만들어 비밀번호 자리에 넣습니다. 토큰은 15분만 유효해서 커넥션 풀의 새 연결마다 만듭니다. 연결은 `sslmode=require` 여야 합니다.
 
 ```python
-token = boto3.client("rds").generate_db_auth_token(DBHostname=host, Port=5432, DBUsername="incident_app")
-psycopg.connect(host=host, dbname="incident", user="incident_app", password=token, sslmode="require")
+token = boto3.client("rds").generate_db_auth_token(DBHostname=host, Port=5432, DBUsername="worker_app")
+psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=token, sslmode="require")
 ```
 
 ## LiteLLM
@@ -275,10 +288,10 @@ done
 | §4.3 approvals 에 Argo CD 롤백 권한 필요 | Argo CD 권한을 주지 않는다. approvals 는 INFRA 레포에 revert PR 을 열고 merge 해서 되돌린다 | Git 이 배포 기록의 원본으로 남는다. IAM 이나 Argo CD RBAC 설정이 필요 없다 |
 | §6 ECR 이미지 FE, BE, webhook, worker, approvals, migrate | `web`, `api`(SERVICE 가 push), `ops`(OPS 가 push) 3개 | migrate 는 api 이미지로 `alembic upgrade head` 를 돌려 따로 두지 않는다. OPS 는 이미지 하나에 진입점 api, worker, approvals 를 둔다. 운영 결정 표 참고 |
 | §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App private key)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
-| 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-security-ingest` Pod Identity | 위 "보안 스캔 업로드" |
+| 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-worker` 의 읽기 권한 | 위 "보안 스캔 업로드" |
 | §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "NLB 경보는 미리 만들 수 없습니다" |
 | §6 CloudWatch 로그 그룹 | Discord 경보 Lambda 의 로그 그룹 하나(14일)만 만든다 | 앱과 플랫폼 로그는 Loki 로 간다. 컨트롤 플레인 로그는 매일 지우는 클러스터라 끈다 |
-| §5.1 RDS x3 (security, incident, service) | RDS 2개. 둘 다 코어타임에만 켜고, ops 안에 incident, security, litellm DB 를 둔다 | 운영 결정 표의 RDS 대수 참고 |
+| §5.1 RDS x3 (security, incident, service) | RDS 2개. 둘 다 코어타임에만 켜고, ops 안에 watchnyang, litellm DB 를 둔다. incident, security 는 watchnyang 안의 스키마다 | 운영 결정 표의 RDS 대수 참고 |
 | §5.2 S3 uploads, loki 와 CloudTrail 버킷 | S3 2개. public 과, 접두사(`mms/`, `loki/`, `cloudtrail/`, `security-scans/`)로 나눈 private | 위 "S3 버킷" |
 | 문서에 없음 | DB 전용 서브넷 2a, 2c 와 기본 경로 없는 라우팅 테이블 | 위 "RDS 는 DB 전용 서브넷에 있습니다" |
 | 문서에 없음 | RDS 이벤트 구독 | 운영 결정 표 참고 |
@@ -354,8 +367,8 @@ PII 키는 SERVICE `backend` 에서 `uv run python -m app.crypto.keygen` 으로 
 | RDS AZ | RDS 2개 모두 2a 에 둔다(`rds_availability_zone`). app, ops 노드와 같은 AZ 라 AZ 간 지연과 전송 요금이 없다. DB 마다 AZ 를 바꿀 수 있게 `databases[*].availability_zone` 을 두었다. 서브넷 그룹은 2a, 2c 를 유지하고 Multi-AZ 는 끈다 | 감시자(ops)와 감시 대상(service)의 장애 도메인을 AZ 로 가르거나 2a 장애를 견뎌야 할 때, Multi-AZ 와 함께 ops 를 2c 로 옮길지 정한다(`docs/runbooks/rds-az-move.md`). 그때 ops 노드그룹 AZ 도 같이 본다 |
 | RDS 이벤트 | DB 2개의 availability, failover, failure, low storage, maintenance, notification, recovery 이벤트를 CloudWatch 경보와 같은 alerts 주제로 보낸다. 같은 계정 RDS 는 주제 기본 정책으로 게시할 수 있어 주제 정책을 두지 않는다 | 주제를 암호화하거나 다른 계정 RDS 를 받을 때 주제 정책을 더한다 |
 | 경보 알림 | alerts 주제를 메일과 Discord 로 함께 받는다. Lambda(Python 3.13, arm64)가 RDS 이벤트와 CloudWatch 경보를 한 줄 요약으로 바꿔 웹훅에 보낸다. 웹훅 URL 은 `maemusae/discord-alerts-webhook` 에 두고 실행 중에 읽는다. 매일 RDS 를 끄고 켜는 RDS-EVENT-0087(정지), RDS-EVENT-0088(시작)은 Discord 로 보내지 않고, 정지 7일을 넘겨 스스로 켜진 RDS-EVENT-0154 는 보낸다 | 메일도 매일 정지, 시작 이벤트를 받는다. 시끄러우면 메일 구독에 필터 정책을 더한다 |
-| RDS 대수 | service, ops 2개. OPS 의 incident, security 는 ops 안의 DB 두 개다. 두 대 모두 `eks.sh` 가 코어타임에만 켠다. 서울 단가 db.t4g.micro $0.025/h, gp3 $0.131/GB-월 기준 20GB 면 한 대에 상시 월 약 $20.9, 코어타임(평일 22일 x 4시간)이면 월 약 $4.8 이라 두 대 합쳐 약 $9.6 이다. 정지 중에도 저장 공간 요금은 나간다. 앱이 클러스터 안에서만 돌아서 코어타임 밖에는 DB 를 쓰는 곳이 없다. 탈퇴 계정 정리도 클러스터 안 CronJob 으로 옮겼다. 한 대로 합치지 않는 이유는 장애 격리(감시자와 감시 대상), 침해 경계(서비스 쪽에서 ops 자산으로 가는 경로 차단), 부하 분리(pgvector, 집계가 서비스 OLTP 를 방해하지 않게)다 | 코어타임 밖에도 DB 를 써야 하는 일이 생기면 `eks.sh` 의 `DBS` 에서 그 DB 를 뺀다 |
-| ops DB 인증 | `incident_app`, `security_app` 은 비밀번호 없이 IAM DB 인증으로만 접속한다. Pod Identity 역할마다 쓰는 DB 사용자에만 `rds-db:connect` 가 있다. ops(api, worker)는 두 DB 를 다 써서 둘 다, 수집 CronJob 은 `security_app` 하나다. 역할과 DB 는 `terraform/sql/ops-db-roles.sql` 로 만든다 | 다른 앱이 ops 에 붙을 때 역할과 정책을 같은 방식으로 더한다 |
+| RDS 대수 | service, ops 2개. ops 안에 watchnyang, litellm DB 가 있다. 두 대 모두 `eks.sh` 가 코어타임에만 켠다. 서울 단가 db.t4g.micro $0.025/h, gp3 $0.131/GB-월 기준 20GB 면 한 대에 상시 월 약 $20.9, 코어타임(평일 22일 x 4시간)이면 월 약 $4.8 이라 두 대 합쳐 약 $9.6 이다. 정지 중에도 저장 공간 요금은 나간다. 앱이 클러스터 안에서만 돌아서 코어타임 밖에는 DB 를 쓰는 곳이 없다. 탈퇴 계정 정리도 클러스터 안 CronJob 으로 옮겼다. 한 대로 합치지 않는 이유는 장애 격리(감시자와 감시 대상), 침해 경계(서비스 쪽에서 ops 자산으로 가는 경로 차단), 부하 분리(pgvector, 집계가 서비스 OLTP 를 방해하지 않게)다 | 코어타임 밖에도 DB 를 써야 하는 일이 생기면 `eks.sh` 의 `DBS` 에서 그 DB 를 뺀다 |
+| ops DB 인증 | 비밀번호 없이 IAM DB 인증으로만 접속한다. OPS 프로그램마다 서비스 계정과 DB 역할을 따로 두어, 뚫린 프로그램이 닿는 데이터를 줄인다. `incident`, `security` 에 쓰는 앱 역할은 `ingest_app` 하나이고 `ops-api` 만 쓴다. 역할과 DB 는 `terraform/sql/ops-db-roles.sql` 로 만든다 | 다른 앱이 ops 에 붙을 때 역할과 정책을 같은 방식으로 더한다 |
 | S3 | public, private 2개. 공개 업로드는 public, 나머지는 private 의 접두사로 나눈다. 위 "S3 버킷" | 접두사마다 다른 암호화 키나 복제가 필요해지면 버킷을 나눈다 |
 | 노드 접속 | SSH 키와 22 포트 없이 SSM Session Manager 로만 들어간다. 노드 역할에 `AmazonSSMManagedInstanceCore` 를 붙였다 | - |
 | Prometheus 데이터 | 10-base 의 상시 EBS(2c, 20GiB)에 남겨 날짜를 넘어 지표를 비교한다. Alertmanager silence 와 Grafana 에서 손으로 고친 내용은 여전히 매일 사라진다. 대시보드는 gitops 코드로 관리한다 | 보존 기간이 늘어 20GiB 가 모자라면 `prometheus_volume.size_gib` 를 늘린다 |
