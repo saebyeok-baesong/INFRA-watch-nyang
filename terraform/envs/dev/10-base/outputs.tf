@@ -15,8 +15,8 @@ output "private_subnet_ids_by_az" {
   value = module.network.private_subnet_ids_by_az
 }
 
-output "public_subnet_id" {
-  value = module.network.public_subnet_id
+output "public_subnet_ids_by_az" {
+  value = module.network.public_subnet_ids_by_az
 }
 
 output "private_route_table_id" {
@@ -45,9 +45,9 @@ output "route53_zone_id" {
   value = var.route53_zone_id
 }
 
-output "certificate_arn" {
-  description = "Traefik NLB 의 TLS 리스너에 넣을 ACM 인증서"
-  value       = one(aws_acm_certificate_validation.this[*].certificate_arn)
+output "certificate_arns" {
+  description = "도메인 => ACM 인증서. Traefik NLB 의 TLS 리스너는 매무새 도메인의 것을 쓴다"
+  value       = { for i, domain in local.certificate_domains : domain => aws_acm_certificate_validation.this[i].certificate_arn }
 }
 
 # 아래는 gitops values 와 다른 레포 CI 설정에 옮겨 적을 값이다

@@ -13,12 +13,19 @@ variable "vpc_cidr" {
   type        = string
 }
 
-variable "public_subnet" {
-  description = "퍼블릭 서브넷 하나 (NAT, NLB). 단일 AZ 를 받아들인 결정은 docs/architecture.md 운영 결정에 있다"
-  type = object({
-    az   = string
-    cidr = string
-  })
+variable "public_subnets" {
+  description = "AZ => 퍼블릭 서브넷 CIDR (로드밸런서, NAT). ALB 가 AZ 2개를 요구한다"
+  type        = map(string)
+
+  validation {
+    condition     = length(var.public_subnets) >= 2
+    error_message = "퍼블릭 서브넷은 AZ 2개 이상이어야 한다."
+  }
+}
+
+variable "nlb_availability_zone" {
+  description = "Traefik 의 NLB 를 둔 AZ. 이 퍼블릭 서브넷만 노드에 접속할 수 있다. NLB 를 ALB 로 바꾸면 함께 지운다"
+  type        = string
 }
 
 variable "private_subnets" {

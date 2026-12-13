@@ -19,7 +19,7 @@ override_data {
       private_subnet_ids_by_az     = { "ap-northeast-2a" = "subnet-priv-a", "ap-northeast-2c" = "subnet-priv-c" }
       node_security_group_id       = "sg-node"
       node_role_security_group_ids = { app = "sg-node-app", ops = "sg-node-ops" }
-      public_subnet_id             = "subnet-pub-a"
+      public_subnet_ids_by_az      = { "ap-northeast-2a" = "subnet-pub-a", "ap-northeast-2c" = "subnet-pub-c" }
       private_route_table_id       = "rtb-priv"
       nat_eip_allocation_id        = "eipalloc-0123"
       pod_identities = {
@@ -47,8 +47,8 @@ run "default" {
   }
 
   assert {
-    condition     = aws_nat_gateway.this.subnet_id == "subnet-pub-a" && aws_nat_gateway.this.allocation_id == "eipalloc-0123"
-    error_message = "NAT 는 퍼블릭 2a 에 10-base 의 EIP 로 만든다"
+    condition     = aws_nat_gateway.this.subnet_id == "subnet-pub-c" && aws_nat_gateway.this.allocation_id == "eipalloc-0123"
+    error_message = "NAT 는 와치냥과 같은 퍼블릭 2c 에 10-base 의 EIP 로 만든다"
   }
 
   assert {
@@ -81,13 +81,13 @@ run "default" {
   }
 
   assert {
-    condition     = module.eks.node_groups["ops"].subnet_ids == toset(["subnet-priv-a"]) && one(module.eks.node_groups["ops"].taints) == "role=ops:NO_SCHEDULE"
-    error_message = "와치냥 ops 노드는 2a 에 따로 두고 role=ops taint 로 다른 Pod 를 막는다"
+    condition     = module.eks.node_groups["ops"].subnet_ids == toset(["subnet-priv-c"]) && one(module.eks.node_groups["ops"].taints) == "role=ops:NO_SCHEDULE"
+    error_message = "와치냥 ops 노드는 매무새(2a)와 다른 2c 에 두고 role=ops taint 로 다른 Pod 를 막는다"
   }
 
   assert {
-    condition     = module.eks.addons == tolist(["aws-ebs-csi-driver", "coredns", "eks-pod-identity-agent", "kube-proxy", "vpc-cni"])
-    error_message = "EKS 애드온 5개"
+    condition     = module.eks.addons == tolist(["aws-ebs-csi-driver", "coredns", "eks-pod-identity-agent", "kube-proxy", "metrics-server", "vpc-cni"])
+    error_message = "EKS 애드온 6개. metrics-server 는 매무새 HPA 가 쓴다"
   }
 
   assert {

@@ -170,7 +170,7 @@ run "rds_wiring" {
 
   assert {
     condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2a"
-    error_message = "RDS 2개 모두 app, ops 노드와 같은 2a 에 둔다. AZ 를 가르는 것은 Multi-AZ 검토와 함께 추후 정한다"
+    error_message = "RDS 2개 모두 지금은 2a 다. ops 는 AWS 에서 2c 로 먼저 옮긴 뒤 바꾼다. 여기서 먼저 바꾸면 인스턴스를 새로 만들려고 한다"
   }
 
   assert {
@@ -334,8 +334,13 @@ run "with_domain" {
   }
 
   assert {
-    condition     = length(aws_sesv2_email_identity.report) == 1 && length(aws_route53_record.ses_dkim) == 3 && length(aws_acm_certificate_validation.this) == 1
-    error_message = "ses_domain 과 영역이 있으면 SES 도메인, DKIM 레코드 3개, 인증서"
+    condition     = length(aws_sesv2_email_identity.report) == 1 && length(aws_route53_record.ses_dkim) == 3
+    error_message = "ses_domain 과 영역이 있으면 SES 도메인, DKIM 레코드 3개"
+  }
+
+  assert {
+    condition     = [for c in aws_acm_certificate.this : c.domain_name] == ["example.com", "ops.example.com"] && length(aws_acm_certificate_validation.this) == 2
+    error_message = "매무새와 와치냥 도메인마다 인증서를 따로 만든다"
   }
 
   assert {
