@@ -82,14 +82,14 @@ terraform -chdir=terraform/bootstrap init -migrate-state -backend-config=backend
 
 ## GitHub 설정 체크리스트
 
-Terraform 이 만들지 않는 GitHub 쪽 설정입니다. `main` ruleset(PR 필수)은 있고, App 두 개는 아직 만들지 않았습니다. 만들 때 아래대로 맞춥니다.
+Terraform 이 만들지 않는 GitHub 쪽 설정입니다. `main` ruleset(PR 필수)과 롤백 App(`watchnyang-rollback`)은 있고, image-PR App 은 아직 만들지 않았습니다. 바꾸거나 만들 때 아래대로 맞춥니다.
 
 GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을 여는 image-PR App, 다른 하나는 클러스터 안 approvals 봇이 롤백 PR 을 열고 merge 하는 롤백 App 입니다. Discord 승인이 PR 리뷰를 대신하므로 롤백 App 만 `main` ruleset 을 우회합니다. 사람 확인 없이 merge 할 수 있는 App 이라 범위를 최소로 묶습니다.
 
-- [ ] 롤백 App 설치 범위는 "Only select repositories" 로 `INFRA-watch-nyang` 하나만 고릅니다.
-- [ ] 롤백 App 권한은 Contents 읽기·쓰기, Pull requests 읽기·쓰기, Metadata 읽기만 줍니다. Workflows, Administration, Actions, Secrets 권한은 주지 않습니다. webhook 은 끕니다.
-- [ ] `main` ruleset 의 우회 목록에는 롤백 App 하나만 넣고, 대상 브랜치는 `main` 만입니다. 사람 계정이나 다른 App 은 넣지 않습니다. 우회 범위를 넓히려면 보안팀 리뷰를 거칩니다.
-- [ ] 롤백 App 의 값은 Secrets Manager `maemusae/github-rollback-app` 에 JSON(`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`)으로 넣습니다. External Secrets 는 이 값을 `watchnyang` namespace 의 approvals 서비스 계정이 쓰는 Secret 으로만 만듭니다. External Secrets 역할은 `maemusae/*` 를 모두 읽을 수 있으므로, 어느 namespace 에 어떤 비밀을 줄지는 gitops 의 SecretStore, ExternalSecret 에서 제한합니다.
+- [x] 롤백 App 설치 범위는 "Only select repositories" 로 `INFRA-watch-nyang` 하나만 고릅니다.
+- [x] 롤백 App 권한은 Contents 읽기·쓰기, Pull requests 읽기·쓰기, Metadata 읽기만 줍니다. Workflows, Administration, Actions, Secrets 권한은 주지 않습니다. webhook 은 끕니다.
+- [x] `main` ruleset 의 우회 목록에는 롤백 App 하나만 넣고, 대상 브랜치는 `main` 만입니다. 우회 방식은 PR merge 에만 쓰는 `pull_request` 라서 `main` 직접 push 는 막힙니다. 사람 계정이나 다른 App 은 넣지 않습니다. 우회 범위를 넓히려면 보안팀 리뷰를 거칩니다.
+- [x] 롤백 App 의 값은 Secrets Manager `maemusae/github-rollback-app` 에 JSON(`GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY`)으로 넣습니다. External Secrets 는 이 값을 `watchnyang` namespace 의 approvals 서비스 계정이 쓰는 Secret 으로만 만듭니다. External Secrets 역할은 `maemusae/*` 를 모두 읽을 수 있으므로, 어느 namespace 에 어떤 비밀을 줄지는 gitops 의 SecretStore, ExternalSecret 에서 제한합니다.
 - [ ] image-PR App 도 `INFRA-watch-nyang` 하나에만 설치하고 권한은 Contents 읽기·쓰기, Pull requests 읽기·쓰기, Metadata 읽기만 줍니다. ruleset 우회 목록에는 넣지 않습니다.
 - [ ] image-PR App key 는 GitHub 조직 secret 에만 두고 AWS 에는 두지 않습니다.
 - [ ] image-PR App 은 `image/<앱 묶음>/<커밋>` 브랜치로 PR 을 열고 auto-merge 를 켭니다. 바꿀 수 있는 것은 자기 앱의 `gitops/apps/images.yaml` 줄과 자기 설정 파일(매무새는 `gitops/maemusae/app-config.yaml`)뿐입니다. `image-pr` 워크플로의 `image-pr-guard` 가 `.github/scripts/image_pr_guard.py` 로 검사합니다.
