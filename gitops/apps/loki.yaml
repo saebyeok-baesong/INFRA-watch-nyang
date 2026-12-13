@@ -45,6 +45,9 @@ spec:
                   prefix: index_
                   period: 24h
           ingester:
+            # 올리기 전 로그는 노드가 죽으면 사라진다. 그 구간을 15분 남짓으로 줄인다(기본값은 30분, 2시간)
+            chunk_idle_period: 5m
+            max_chunk_age: 15m
             wal:
               # WAL 은 emptyDir 이라 남지 않는다. 내려갈 때 청크를 S3 로 올린다
               flush_on_shutdown: true
