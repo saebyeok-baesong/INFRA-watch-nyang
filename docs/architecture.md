@@ -317,8 +317,7 @@ done
 
 아직 없는 것은 다음과 같습니다.
 
-- 롤백 App 과 코드 읽기 App 의 키. 없는 동안 OPS 는 배포 이력, 롤백 버튼, 수정안 없이 원인 분석까지만 한다.
-- Pod 이벤트 근거. SPEC adr 0002 대로 OPS 가 Kubernetes API 대신 Loki 에서 읽게 바꾸기로 해서 `maemusae` 의 이벤트를 읽는 권한을 주지 않았다.
+- 코드 읽기 App 의 키. 없는 동안 OPS 는 수정안 없이 원인 분석까지만 한다.
 
 OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토큰 하나가 새도 다른 프로그램의 일은 하지 못합니다.
 
@@ -345,7 +344,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --
 | §3.3 코어타임 09:30-18:00 | 평일 13:40-17:30 KST | 운영 결정 표 참고 |
 | §4.3 approvals 에 Argo CD 롤백 권한 필요 | Argo CD 권한을 주지 않는다. approvals 는 INFRA 레포에 revert PR 을 열고 merge 해서 되돌린다 | Git 이 배포 기록의 원본으로 남는다. IAM 이나 Argo CD RBAC 설정이 필요 없다 |
 | §6 ECR 이미지 FE, BE, webhook, worker, approvals, migrate | `web`, `api`(SERVICE 가 push), `ops`(OPS 가 push) 3개 | migrate 는 api 이미지로 `alembic upgrade head` 를 돌려 따로 두지 않는다. OPS 는 이미지 하나에 진입점 api, worker, approvals 를 둔다. 운영 결정 표 참고 |
-| §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App private key)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
+| §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App 의 ID, 설치 ID, private key 를 담은 JSON)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
 | 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-worker` 의 읽기 권한 | 위 "보안 스캔 업로드" |
 | §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "NLB 경보는 미리 만들 수 없습니다" |
 | §6 CloudWatch 로그 그룹 | Discord 경보 Lambda 의 로그 그룹 하나(14일)만 만든다 | 앱과 플랫폼 로그는 Loki 로 간다. 컨트롤 플레인 로그는 매일 지우는 클러스터라 끈다 |
@@ -416,7 +415,7 @@ PII 키는 SERVICE `backend` 에서 `uv run python -m app.crypto.keygen` 으로 
 | 도메인 | 아직 없음. `route53_zone_id`, `ses_domain` 이 비어 있어 ExternalDNS 역할과 설치, SES 도메인, DKIM 레코드를 만들지 않는다 | 도메인을 산 뒤 두 변수를 채운다 |
 | CloudTrail | 2026-11-25 에 계정에서 `describe-trails --include-shadow-trails`(ap-northeast-2)로 확인한 결과 trail 이 없다. 이 trail 이 첫 trail 이라 관리 이벤트 사본 과금이 없다 | 다른 팀이 trail 을 만들면 하나로 합친다 |
 | apply 역할 권한 | PowerUser 와 IAMFull 을 유지한다 | INFRA issue #2 에서 보안팀과 합의해 줄인다 |
-| approvals 롤백 | Argo CD 롤백이 아니라 INFRA PR merge 로 되돌린다. GitHub App 을 둘로 나눈다. image-PR App 은 CI 가 이미지 태그 PR 을 열 때, 롤백 App 은 클러스터 안 approvals 봇이 쓴다. Discord 승인이 PR 리뷰를 대신하므로 롤백 App 만 `main` ruleset 우회 목록에 넣는다. 설치 범위, 권한, 키 보관은 README 의 GitHub 설정 체크리스트대로 한다. App 과 ruleset 은 아직 만들지 않았다 | 우회 범위를 넓히거나 다른 주체를 우회 목록에 넣을 때. 보안팀 리뷰를 거친다 |
+| approvals 롤백 | Argo CD 롤백이 아니라 INFRA PR merge 로 되돌린다. GitHub App 을 둘로 나눈다. image-PR App 은 CI 가 이미지 태그 PR 을 열 때, 롤백 App 은 클러스터 안 approvals 봇이 쓴다. Discord 승인이 PR 리뷰를 대신하므로 롤백 App 만 `main` ruleset 우회 목록에 넣는다. 설치 범위, 권한, 키 보관은 README 의 GitHub 설정 체크리스트대로 한다. image-PR App 은 아직 만들지 않았다 | 우회 범위를 넓히거나 다른 주체를 우회 목록에 넣을 때. 보안팀 리뷰를 거친다 |
 | 승인 역할 | Discord 승인자는 처음에 풀스택, 인프라, 보안팀 역할이다. 역할 ID 는 비밀이 아니라 OPS 설정이고, `maemusae/discord` 에는 봇 토큰만 둔다 | 승인자를 좁힐 때 OPS 설정만 바꾼다 |
 | ECR 저장소 | `web`, `api` 는 SERVICE, `ops` 는 OPS 가 push 한다. migrate Job 은 api 이미지를 쓴다. OPS 는 이미지 하나에 진입점 api, worker, approvals 를 둔다 | OPS 가 이미지를 나누면 `ecr_repositories` 에 줄을 더한다 |
 | 보안 스캔 결과 | S3 `maemusae-private-<계정 ID>` 의 `security-scans/` 에 올리고 90일 보관한다. 키 형식과 역할은 위 "보안 스캔 업로드" | 보관 기간이나 올리는 저장소가 바뀔 때 |
