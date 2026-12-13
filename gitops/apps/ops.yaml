@@ -7,7 +7,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: watchnyang
   source:
     repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
     targetRevision: main

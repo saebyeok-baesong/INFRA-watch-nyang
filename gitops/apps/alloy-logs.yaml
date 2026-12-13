@@ -5,7 +5,7 @@ metadata:
   name: alloy-logs
   namespace: argocd
 spec:
-  project: default
+  project: platform
   source:
     repoURL: https://grafana.github.io/helm-charts
     chart: alloy

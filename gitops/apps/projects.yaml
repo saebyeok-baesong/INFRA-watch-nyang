@@ -1,0 +1,60 @@
+# 앱이 배포할 수 있는 곳을 서비스마다 나눈다. 매무새 앱의 매니페스트에 실수가 있어도 와치냥이나 관측 스택을 바꾸지 못한다
+# 새 Application 은 default 가 아니라 이 셋 중 하나에 넣는다. default 는 이 파일들을 읽는 root 만 쓴다
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: maemusae
+  namespace: argocd
+  annotations:
+    # Application 보다 먼저 만든다
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  description: 매무새(감시 대상 서비스)
+  sourceRepos:
+    - https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: maemusae }
+  # CreateNamespace 로 만드는 자기 네임스페이스만 허용한다. ClusterRole 같은 클러스터 전체 리소스는 만들지 못한다
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace, name: maemusae }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: watchnyang
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  description: 와치냥(장애와 보안 사건 대응)
+  sourceRepos:
+    - https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: watchnyang }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace, name: watchnyang }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  description: 관측 스택과 클러스터 운영 도구. 두 서비스의 네임스페이스에는 배포하지 못한다
+  sourceRepos:
+    - https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+    - https://grafana.github.io/helm-charts
+    - https://prometheus-community.github.io/helm-charts
+    - https://stakater.github.io/stakater-charts
+    - https://traefik.github.io/charts
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: monitoring }
+    # kube-prometheus-stack 이 CoreDNS, kubelet 지표용 Service 를 둔다
+    - { server: https://kubernetes.default.svc, namespace: kube-system }
+    - { server: https://kubernetes.default.svc, namespace: argocd }
+    - { server: https://kubernetes.default.svc, namespace: reloader }
+    - { server: https://kubernetes.default.svc, namespace: traefik }
+  clusterResourceWhitelist:
+    - { group: "*", kind: "*" }
