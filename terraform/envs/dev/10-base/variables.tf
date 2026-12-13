@@ -195,6 +195,13 @@ variable "llm_secrets" {
   default     = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "services/maemusae/llm-key"]
 }
 
+variable "ops_secrets" {
+  description = "OPS 프로그램끼리 쓰는 토큰 비밀 이름. 값은 사람이 넣는다(docs/architecture.md \"gitops OPS\")"
+  type        = list(string)
+  # alertmanager-token 은 monitoring 도 읽어서 따로 둔다
+  default = ["watchnyang/ops", "watchnyang/alertmanager-token"]
+}
+
 variable "security_scan_repositories" {
   description = "보안 스캔 결과를 private 버킷의 security-scans/<저장소 이름>/ 아래에 올릴 GitHub 저장소 (owner/repo)"
   type        = list(string)

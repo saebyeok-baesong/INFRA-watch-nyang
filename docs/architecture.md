@@ -112,8 +112,8 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 | 역할 | 읽는 비밀 |
 | --- | --- |
 | `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀 |
-| `maemusae-secrets-watchnyang` | `watchnyang/*` 3개, `maemusae/discord`, `maemusae/github-rollback-app`, `services/maemusae/llm-key`(매무새 LiteLLM 으로 옮길 때까지) |
-| `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook` |
+| `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app`, `services/maemusae/llm-key`(매무새 LiteLLM 으로 옮길 때까지) |
+| `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
 
 **아직 나뉘지 않았습니다.** 지금 `SecretStore` 는 모두 컨트롤러의 역할을 그대로 쓰고, 그 역할은 모든 비밀을 읽습니다. `SecretStore` 의 `provider.aws.role` 에 위 역할을 적고 모든 비밀이 `SecretSynced` 인지 본 뒤, 컨트롤러 역할에서 비밀 읽기를 뺍니다. 그때부터 나뉩니다.
 
@@ -294,6 +294,24 @@ done
 ```
 
 매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 지우지 않는다. 매무새 LiteLLM 을 따로 띄울 때 그 실제 키로 쓴다. `maemusae/litellm` 은 그 LiteLLM 의 `{"master_key", "salt_key"}` JSON 이고 아직 비어 있다.
+
+## gitops OPS
+
+OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토큰 하나가 새도 다른 프로그램의 일은 하지 못합니다.
+
+| 비밀 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `watchnyang/ops` | `{"WORKER_TOKEN", "APPROVALS_TOKEN", "SECURITY_REPORT_TOKEN", "ACTOR_HMAC_KEY"}` JSON | 통합 API 가 앞의 셋을, worker 와 승인 봇은 자기 토큰만 받는다. `ACTOR_HMAC_KEY` 는 승인 봇만 받는다 |
+| `watchnyang/alertmanager-token` | 토큰 문자열 | Alertmanager 가 보내고 통합 API 가 확인한다 |
+
+처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다. `ACTOR_HMAC_KEY` 를 바꾸면 같은 승인자의 가명이 달라지므로 다시 넣지 않는다.
+
+```sh
+aws secretsmanager put-secret-value --secret-id watchnyang/ops --query VersionId --secret-string "$(
+  jq -n --arg w "$(openssl rand -hex 32)" --arg a "$(openssl rand -hex 32)" --arg s "$(openssl rand -hex 32)" --arg h "$(openssl rand -hex 32)" \
+    '{WORKER_TOKEN: $w, APPROVALS_TOKEN: $a, SECURITY_REPORT_TOKEN: $s, ACTOR_HMAC_KEY: $h}')"
+aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --query VersionId --secret-string "$(openssl rand -hex 32)"
+```
 
 ## 자원 정리 문서와 다른 점
 

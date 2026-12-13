@@ -251,7 +251,12 @@ run "private_prefixes" {
   }
 
   assert {
-    condition     = toset(flatten(values(local.service_secrets))) == toset(concat([for s in aws_secretsmanager_secret.app : s.name], [for s in aws_secretsmanager_secret.llm : s.name]))
+    condition     = [for n in local.service_secrets.platform : n if startswith(n, "watchnyang/")] == ["watchnyang/alertmanager-token"]
+    error_message = "관측 스택은 와치냥 비밀 중 Alertmanager 가 보내는 토큰만 읽는다"
+  }
+
+  assert {
+    condition     = toset(flatten(values(local.service_secrets))) == toset(concat([for s in aws_secretsmanager_secret.app : s.name], [for s in aws_secretsmanager_secret.llm : s.name], [for s in aws_secretsmanager_secret.ops : s.name]))
     error_message = "비밀을 더하면 어느 서비스가 읽는지 local.service_secrets 에도 적는다"
   }
 

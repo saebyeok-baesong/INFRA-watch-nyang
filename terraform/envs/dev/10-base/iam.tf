@@ -24,8 +24,8 @@ locals {
   service_secrets = {
     maemusae = ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/maemusae/llm-key"]
     # 매무새 가상 키는 와치냥 LiteLLM 이 아직 매무새 키를 등록하고 있어 넣는다. 매무새 LiteLLM 으로 옮기면 뺀다
-    watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "maemusae/discord", "maemusae/github-rollback-app", "services/maemusae/llm-key"]
-    platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook"]
+    watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "watchnyang/ops", "watchnyang/alertmanager-token", "maemusae/discord", "maemusae/github-rollback-app", "services/maemusae/llm-key"]
+    platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook", "watchnyang/alertmanager-token"]
   }
 }
 
