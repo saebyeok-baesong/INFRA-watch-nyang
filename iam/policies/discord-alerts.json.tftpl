@@ -10,6 +10,11 @@
       "Effect": "Allow",
       "Action": ["secretsmanager:GetSecretValue"],
       "Resource": "${webhook_secret_arn}"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["rds:DescribeEvents"],
+      "Resource": "*"
     }
   ]
 }
