@@ -42,7 +42,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops-api", "ops-migrate", "ops-worker", "service-litellm"]
+    condition     = keys(module.pod_identity.identities) == ["alertmanager", "api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops-api", "ops-migrate", "ops-worker", "service-litellm"]
     error_message = "Route53 영역이 없으면 ExternalDNS 역할을 만들지 않는다"
   }
 
@@ -104,6 +104,11 @@ run "no_domain" {
   assert {
     condition     = aws_secretsmanager_secret.app["openai"].name == "maemusae/openai" && aws_secretsmanager_secret.app["github-rollback-app"].name == "maemusae/github-rollback-app"
     error_message = "앱 비밀과 롤백 App 키는 External Secrets 가 읽는 maemusae/ 아래에 만든다"
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.alertmanager_heartbeat.treat_missing_data == "breaching" && !aws_cloudwatch_metric_alarm.alertmanager_heartbeat.actions_enabled
+    error_message = "생존 신호가 없으면 울리고, 알림은 클러스터를 올린 뒤 eks.sh 가 켠다"
   }
 
   assert {

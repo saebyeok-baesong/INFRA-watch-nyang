@@ -74,6 +74,7 @@ module "pod_identity" {
       external-secrets             = { namespace = "external-secrets", service_account = "external-secrets", policy_json = templatefile("${local.policy_dir}/external-secrets.json.tftpl", local.policy_vars) }
       loki                         = { namespace = "monitoring", service_account = "loki", policy_json = templatefile("${local.policy_dir}/loki.json.tftpl", local.policy_vars) }
       grafana                      = { namespace = "monitoring", service_account = "kube-prometheus-stack-grafana", policy_json = file("${local.policy_dir}/grafana-cloudwatch.json") }
+      alertmanager                 = { namespace = "monitoring", service_account = "kube-prometheus-stack-alertmanager", policy_json = templatefile("${local.policy_dir}/alertmanager.json.tftpl", { heartbeat_topic_arn = "arn:aws:sns:${var.region}:${var.aws_account_id}:${aws_sns_topic.alertmanager_heartbeat.name}" }) }
       api                          = { namespace = "maemusae", service_account = "api", policy_json = templatefile("${local.policy_dir}/api.json.tftpl", local.policy_vars) }
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
       ops-worker                   = { namespace = "watchnyang", service_account = "ops-worker", policy_json = templatefile("${local.policy_dir}/ops-worker.json.tftpl", local.policy_vars) }

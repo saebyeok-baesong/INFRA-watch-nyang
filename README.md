@@ -105,8 +105,8 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `eks.sh up` | RDS 2대(service, ops) 시작과 available 대기, 20-eks apply, 노드 Ready 대기, 30-platform apply |
-| `eks.sh down` | Argo CD 앱 삭제, LoadBalancer Service 와 PVC 정리, ExternalDNS 레코드가 지워질 때까지 대기, 30-platform destroy, 20-eks destroy, RDS 2대 정지, 남은 리소스 확인 |
+| `eks.sh up` | RDS 2대(service, ops) 시작과 available 대기, 20-eks apply, 노드 Ready 대기, 30-platform apply, Alertmanager 중단 경보 켜기 |
+| `eks.sh down` | Alertmanager 중단 경보 끄기, Argo CD 앱 삭제, LoadBalancer Service 와 PVC 정리, ExternalDNS 레코드가 지워질 때까지 대기, 30-platform destroy, 20-eks destroy, RDS 2대 정지, 남은 리소스 확인 |
 | `eks.sh sweep` | 코어타임 밖이면 `down`. 층이 이미 없으면 켜진 RDS 만 정지합니다. 매시 5분, 35분에 스케줄이 부릅니다 |
 | `eks.sh leftovers` | `Layer=eks` 태그(NAT Gateway 포함), LB Controller 태그, VPC CNI ENI 가 남았는지 확인 |
 | `eks.sh connect <대상>` | 아래 "접속" |
