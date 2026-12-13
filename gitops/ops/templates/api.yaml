@@ -69,7 +69,7 @@ spec:
   ports:
     - { name: http, port: 8000, targetPort: http }
 ---
-# Alertmanager 와 Alloy(monitoring), worker, 승인 봇만 부른다. kube-bench Job 을 만들 때 여기에 더한다
+# Alertmanager 와 Alloy(monitoring), worker, 승인 봇, kube-bench 만 부른다
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -84,6 +84,6 @@ spec:
             matchLabels: { kubernetes.io/metadata.name: monitoring }
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [ops-worker, ops-approvals] }
+              - { key: app, operator: In, values: [ops-worker, ops-approvals, kube-bench] }
       ports:
         - { port: 8000 }
