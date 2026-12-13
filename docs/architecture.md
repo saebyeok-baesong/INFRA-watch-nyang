@@ -113,7 +113,7 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 | 역할 | 읽는 비밀 |
 | --- | --- |
 | `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀 |
-| `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app`, `services/maemusae/llm-key`(매무새 LiteLLM 으로 옮길 때까지) |
+| `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app` |
 | `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
 
 **아직 나뉘지 않았습니다.** 지금 `SecretStore` 는 모두 컨트롤러의 역할을 그대로 쓰고, 그 역할은 모든 비밀을 읽습니다. `SecretStore` 의 `provider.aws.role` 에 위 역할을 적고 모든 비밀이 `SecretSynced` 인지 본 뒤, 컨트롤러 역할에서 비밀 읽기를 뺍니다. 그때부터 나뉩니다.
@@ -267,34 +267,45 @@ psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=toke
 
 ## LiteLLM
 
-구성도 v6.1 대로 OpenAI 실제 키는 LiteLLM 하나만 갖고, 매무새와 와치냥은 각자 가상 키로 `http://litellm.watchnyang.svc:4000` 을 부른다. 정의는 `gitops/litellm/`, Argo 앱은 `gitops/apps/litellm.yaml` 이다.
+매무새와 와치냥은 LiteLLM 을 따로 쓴다. 와치냥이 멈춰도 매무새의 AI 분석은 된다. OpenAI 실제 키는 LiteLLM 만 갖고, 앱은 자기 네임스페이스의 `http://litellm:4000` 을 가상 키로 부른다.
+
+| | 매무새 | 와치냥 |
+| --- | --- | --- |
+| 정의 | `gitops/maemusae/litellm/` | `gitops/ops/litellm/` |
+| Argo 앱 | `maemusae-litellm` | `litellm` |
+| 노드 | app | ops |
+| DB | RDS service 의 `litellm` | RDS ops 의 `litellm` |
+
+이미지, 모델, 가림 설정, 연결 풀 같은 공통 정의는 `gitops/litellm/` 한 곳에 있고 두 폴더가 이것을 불러 쓴다. 가림 설정을 고치면 양쪽에 같이 적용된다.
 
 | 비밀 | 값 | 쓰는 곳 |
 | --- | --- | --- |
-| `watchnyang/openai` | OpenAI 키 문자열 | LiteLLM |
-| `watchnyang/litellm` | `{"master_key", "salt_key"}` JSON | LiteLLM, 키 등록 Job |
+| `watchnyang/openai`, `maemusae/openai` | OpenAI 키 문자열 | 각 LiteLLM |
+| `watchnyang/litellm`, `maemusae/litellm` | `{"master_key", "salt_key"}` JSON | 각 LiteLLM 과 키 등록 Job |
 | `watchnyang/ops-llm-key` | 가상 키 문자열 | OPS api, worker. 키 등록 Job |
 | `services/maemusae/llm-key` | 가상 키 문자열 | 매무새 api. 키 등록 Job |
 
 - 가상 키는 Secrets Manager 값 그대로 LiteLLM 에 등록한다. Argo 동기화마다 PostSync Job(`keys.py`)이 없으면 만들고 있으면 모델, 예산, 분당 요청 수를 맞춘다. 예산을 넘으면 LiteLLM 이 422 `budget_exceeded` 로 막는다.
-- 가상 키와 사용량은 ops RDS 의 `litellm` DB(소유자 `litellm_app`)에 있다. LiteLLM 이 시작할 때 스스로 마이그레이션한다. 접속은 IAM 토큰(`IAM_TOKEN_DB_AUTH`)이고 만료 전에 LiteLLM 이 새로 받는다.
+- 가상 키와 사용량은 자기 RDS 의 `litellm` DB(소유자 `litellm_app`)에 있다. 한 달 사용 금액도 따로 센다. LiteLLM 이 시작할 때 스스로 마이그레이션한다. 접속은 IAM 토큰(`IAM_TOKEN_DB_AUTH`)이고 만료 전에 LiteLLM 이 새로 받는다.
 - `salt_key` 는 DB 에 저장하는 값의 암호화 키라 한 번 넣은 뒤 바꾸지 않는다.
 - 본문은 남기지 않는다(`turn_off_message_logging`). 모델로 보내기 전에 이메일, 휴대폰 번호, 주민등록번호, OpenAI, AWS, GitHub 키를 가린다(`pii-mask`).
-- NetworkPolicy 로 maemusae, watchnyang 네임스페이스만 4000 번에 붙을 수 있다.
+- NetworkPolicy 로 같은 네임스페이스만 4000 번에 붙을 수 있다.
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다.
 
 ```sh
 aws secretsmanager put-secret-value --secret-id watchnyang/openai \
   --secret-string "$(aws secretsmanager get-secret-value --secret-id maemusae/openai --query SecretString --output text)"
-aws secretsmanager put-secret-value --secret-id watchnyang/litellm \
-  --secret-string "$(jq -n --arg m "sk-$(openssl rand -hex 24)" --arg s "$(openssl rand -hex 32)" '{master_key: $m, salt_key: $s}')"
+for id in watchnyang/litellm maemusae/litellm; do
+  aws secretsmanager put-secret-value --secret-id "$id" \
+    --secret-string "$(jq -n --arg m "sk-$(openssl rand -hex 24)" --arg s "$(openssl rand -hex 32)" '{master_key: $m, salt_key: $s}')"
+done
 for id in watchnyang/ops-llm-key services/maemusae/llm-key; do
   aws secretsmanager put-secret-value --secret-id "$id" --secret-string "sk-$(openssl rand -hex 24)"
 done
 ```
 
-매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 지우지 않는다. 매무새 LiteLLM 을 따로 띄울 때 그 실제 키로 쓴다. `maemusae/litellm` 은 그 LiteLLM 의 `{"master_key", "salt_key"}` JSON 이고 아직 비어 있다.
+매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다.
 
 ## gitops OPS
 

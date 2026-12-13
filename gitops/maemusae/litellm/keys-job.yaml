@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: litellm-keys
+spec:
+  template:
+    spec:
+      nodeSelector:
+        role: app
+      tolerations:
+        - { key: role, operator: Equal, value: app, effect: NoSchedule }
+      containers:
+        - name: keys
+          env:
+            - name: KEY_SPECS
+              value: |
+                [
+                  {"key_env": "MAEMUSAE_KEY", "key_alias": "maemusae", "models": ["gpt-4o-mini", "gpt-4.1-mini"], "max_budget": 10, "budget_duration": "30d", "rpm_limit": 60}
+                ]

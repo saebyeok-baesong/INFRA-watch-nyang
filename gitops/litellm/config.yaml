@@ -11,6 +11,8 @@ litellm_settings:
   turn_off_message_logging: true
   json_logs: true
 general_settings:
+  # DB 계정 상한은 20 이다. 배포 중에는 새 Pod 와 옛 Pod 가 함께 떠서 두 배가 된다
+  database_connection_pool_limit: 10
   master_key: os.environ/LITELLM_MASTER_KEY
 # 모델로 나가기 전에 가린다. 매무새 요청에는 회원 정보가, 와치냥 근거에는 로그 속 키가 섞일 수 있다
 guardrails:
