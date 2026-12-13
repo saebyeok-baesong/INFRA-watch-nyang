@@ -308,7 +308,7 @@ done
 | `ops-approvals` Deployment 1개 | Discord 승인 봇 |
 | `redis` StatefulSet 1개 | 큐와 캐시. Pod 가 지워지면 비워진다 |
 
-처음 켜는 순서입니다. 앞의 것이 없으면 뒤의 것이 뜨지 않습니다.
+처음 켜는 순서입니다. 앞의 것이 없으면 뒤의 것이 뜨지 않습니다. 노트북에서 따라 할 점검표는 [first-cluster-up.md](first-cluster-up.md)에 있습니다.
 
 1. 10-base 를 apply 해 아래 비밀 두 개를 만들고 값을 넣는다. `watchnyang/alertmanager-token` 값이 비어 있으면 Alertmanager 도 뜨지 않아 모든 경보가 멈춘다. 그래서 값을 넣은 뒤에 `gitops/ops` 를 병합한다.
 2. 클러스터를 켜고 위 "ops DB 역할 만들기"를 한 번 실행한다. 그 전에는 `ops-migrate` 가 실패하고 나머지 OPS 는 뜨지 않는다. 실행한 뒤 Argo CD 에서 ops 앱을 다시 sync 한다.
