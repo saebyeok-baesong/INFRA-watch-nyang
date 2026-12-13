@@ -19,7 +19,7 @@ data:
         "to": "now"
       },
       "refresh": "5m",
-      "description": "경보 시작부터 분석 완료(Discord 카드 발송 뒤)까지. OPS worker 의 inf.incident.closed 로그 meta.elapsed_sec",
+      "description": "경보 시작부터 분석 완료(Discord 카드 발송 뒤)까지. OPS worker 의 inf.incident.closed 로그 infra.elapsed_sec",
       "panels": [
         {
           "id": 1,
@@ -59,7 +59,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
               "queryType": "instant"
             }
           ]
@@ -102,7 +102,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
               "queryType": "instant"
             }
           ]
@@ -145,7 +145,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
+              "expr": "max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()",
               "queryType": "instant"
             }
           ]
@@ -224,7 +224,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
+              "expr": "quantile_over_time(0.5, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
               "legendFormat": "p50",
               "queryType": "range"
             },
@@ -234,7 +234,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
+              "expr": "quantile_over_time(0.95, {namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [1h]) by ()",
               "legendFormat": "p95",
               "queryType": "range"
             }
@@ -289,7 +289,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "max by (incident_id) (max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"meta.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]))",
+              "expr": "max by (incident_id) (max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]))",
               "queryType": "instant",
               "format": "table"
             }
