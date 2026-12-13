@@ -104,3 +104,65 @@ spec:
     - secretKey: url
       remoteRef:
         key: maemusae/discord-alerts-webhook
+---
+# 통합 API(OPS ALERTMANAGER_TOKEN)와 같은 값
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alertmanager-ops
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: aws
+  target:
+    name: alertmanager-ops
+  data:
+    - secretKey: token
+      remoteRef:
+        key: watchnyang/alertmanager-token
+---
+# 와치냥 자신을 보는 규칙. OPS 를 거치지 않고 Discord 로 바로 간다. 지표는 Alloy 가 job ops-api 로 보낸다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ops
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: ops
+      rules:
+        # 시계열이 아예 없는 때(Pod 가 없음)도 잡는다. 없으면 아래 규칙들도 조용해진다
+        - alert: OpsApiDown
+          expr: max(up{job="ops-api"}) == 0 or absent(up{job="ops-api"})
+          for: 5m
+          labels: { severity: critical, namespace: watchnyang }
+          annotations:
+            summary: "통합 API 가 응답하지 않습니다. 장애 분석과 승인이 멈춥니다"
+        - alert: OpsRedisDown
+          expr: min(dependency_up{job="ops-api", name="redis"}) == 0
+          for: 1m
+          labels: { severity: critical, namespace: watchnyang }
+          annotations:
+            summary: "와치냥 Redis 에 닿지 않습니다. 새 장애를 접수하지 못합니다"
+        # 지표는 worker 가 한 번이라도 끝까지 읽어야 생긴다. 없으면 worker 나 Loki 가 처음부터 안 된 것이다
+        - alert: OpsLokiSweepStale
+          expr: |
+            min(loki_sweep_age_seconds{job="ops-api"}) > 300
+            or (max(up{job="ops-api"}) == 1 unless on () max(loki_sweep_age_seconds{job="ops-api"}))
+          for: 5m
+          labels: { severity: warning, namespace: watchnyang }
+          annotations:
+            summary: "worker 가 5분 넘게 Loki 를 끝까지 읽지 못했습니다. 빠진 이벤트를 되살리지 못합니다"
+        - alert: OpsEventRejected
+          expr: sum by (service, reason) (increase(ingest_rejected_total{job="ops-api"}[10m])) > 0
+          labels: { severity: warning, namespace: watchnyang }
+          annotations:
+            summary: "{{ $labels.service }} 의 이벤트가 형식이 틀려 저장되지 않았습니다({{ $labels.reason }})"
+        - alert: OpsDeadLetters
+          expr: max(ops_queue_dead_letters{job="ops-api"}) > 0
+          for: 5m
+          labels: { severity: warning, namespace: watchnyang }
+          annotations:
+            summary: "분석에 실패해 따로 빼 둔 장애가 {{ $value }}건 있습니다"

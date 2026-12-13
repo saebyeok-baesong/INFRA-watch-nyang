@@ -1,0 +1,89 @@
+# 통합 API. watchnyang DB 의 incident, security 스키마에 쓰는 것은 이것뿐이다. 밖으로 열지 않는다
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  # Pod Identity 연결 대상(10-base iam.tf). RDS ops 에 ingest_app 으로 접속한다
+  name: ops-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-api
+  annotations:
+    reloader.stakater.com/auto: "true"
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ops-api }
+  template:
+    metadata:
+      labels: { app: ops-api }
+    spec:
+      {{- include "ops.pod" . | nindent 6 }}
+      serviceAccountName: ops-api
+      initContainers:
+        - name: wait
+          image: {{ include "ops.image" . }}
+          command: [python, -m, app.wait, --schema]
+          env: &env
+            - { name: DATABASE_URL, value: "postgresql://ingest_app@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            # 배포 중에는 새 Pod 와 옛 Pod 가 함께 떠서 두 배가 된다. ingest_app 의 연결 한도는 16 이다(terraform/sql/ops-db-roles.sql)
+            - { name: DB_POOL_MAX, value: "8" }
+          envFrom: &envFrom
+            - configMapRef: { name: ops-config }
+            - secretRef: { name: ops-api }
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+      containers:
+        # 컨테이너 이름은 Loki 라벨이 된다. worker 가 이 이름으로 이벤트를 보낸 프로그램을 확인한다
+        - name: api
+          image: {{ include "ops.image" . }}
+          env: *env
+          envFrom: *envFrom
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-api
+spec:
+  selector: { app: ops-api }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+# Alertmanager 와 Alloy(monitoring), worker, 승인 봇만 부른다. kube-bench Job 을 만들 때 여기에 더한다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ops-api
+spec:
+  podSelector:
+    matchLabels: { app: ops-api }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [ops-worker, ops-approvals] }
+      ports:
+        - { port: 8000 }

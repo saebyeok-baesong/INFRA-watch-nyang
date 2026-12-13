@@ -59,7 +59,7 @@ spec:
             resources:
               requests: { cpu: 200m, memory: 768Mi }
               limits: { memory: 1536Mi }
-        # OPS 가 아는 알림 5개의 OPS 웹훅 경로는 OPS 배포(#25)에서 더한다. 그 전까지 모든 알림은 Discord 로 간다
+        # 모든 알림은 Discord 로 간다. OPS 가 분석하는 알림 5개는 OPS 로도 간다. 그래서 OPS 가 멈춰도 알림을 받는다
         alertmanager:
           config:
             route:
@@ -74,12 +74,28 @@ spec:
                   matchers: ['alertname=~"Watchdog|InfoInhibitor"']
                 - receiver: "null"
                   matchers: ['severity="info"']
+                # 이름은 OPS app/alerts.py 의 ALERT_KINDS 와 같다
+                - receiver: ops
+                  matchers:
+                    - namespace="maemusae"
+                    - alertname=~"MaemusaeUnhandledException|MaemusaeHighErrorRate|KubePodCrashLooping|KubePodOOMKilled|MaemusaeApiNotReady"
+                  continue: true
+                # continue 로 넘어온 알림은 최상위 receiver 로 돌아가지 않는다. 여기서 받는다
+                - receiver: discord
             receivers:
               - name: "null"
               - name: discord
                 discord_configs:
                   - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url
                     send_resolved: true
+              - name: ops
+                webhook_configs:
+                  - url: http://ops-api.watchnyang.svc:8000/api/v1/alerts/alertmanager
+                    send_resolved: true
+                    http_config:
+                      authorization:
+                        type: Bearer
+                        credentials_file: /etc/alertmanager/secrets/alertmanager-ops/token
             # OPS docs/alerting.md. DB 가 원인이면 예외와 5xx 알림은 결과라서 준비 상태 알림 하나만 보낸다
             inhibit_rules:
               - source_matchers: ['alertname="MaemusaeUnhandledException"']
@@ -92,8 +108,8 @@ spec:
                 target_matchers: ['alertname="MaemusaeHighErrorRate"']
                 equal: [namespace, app]
           alertmanagerSpec:
-            # gitops/monitoring/alert-rules.yaml 이 만든다
-            secrets: [alertmanager-discord]
+            # gitops/monitoring/alert-rules.yaml 이 만든다. 하나라도 없으면 Alertmanager 가 뜨지 않는다
+            secrets: [alertmanager-discord, alertmanager-ops]
             nodeSelector:
               role: platform
             tolerations:
