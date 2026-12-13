@@ -1,4 +1,4 @@
-# OPS 의 비밀이 아닌 설정. 봇 토큰은 Secrets Manager maemusae/discord
+# 비밀이 아닌 설정. 뜻은 OPS docs/infra-requirements.md. DB 계정은 프로그램마다 달라 각 매니페스트에 둔다
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,6 +6,15 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 data:
+  ENVIRONMENT: development
+  AWS_REGION: ap-northeast-2
+  # 비밀번호 대신 접속할 때마다 RDS IAM 토큰을 만든다
+  DB_IAM_AUTH: "true"
+  REDIS_URL: redis://redis:6379/0
+  OPS_API_URL: http://ops-api:8000
+  LOKI_URL: http://loki.monitoring.svc:3100
+  OPENAI_BASE_URL: http://litellm:4000
+  SECURITY_SCAN_BUCKET: maemusae-private-646170419715
   # 장애_알림, 보안스캔_알림
   DISCORD_INCIDENT_CHANNEL_ID: "1580047411907137596"
   DISCORD_SECURITY_CHANNEL_ID: "1580047451186921643"

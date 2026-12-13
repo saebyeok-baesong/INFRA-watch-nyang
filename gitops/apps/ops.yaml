@@ -1,0 +1,27 @@
+# 와치냥 장애 대응(OPS). 통합 API, worker, 승인 봇, Redis
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ops
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+    targetRevision: main
+    path: gitops/ops
+    helm:
+      # 이미지 정의 파일. 키 ops 가 .Values.ops 가 된다
+      valueFiles:
+        - ../apps/images.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: watchnyang
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

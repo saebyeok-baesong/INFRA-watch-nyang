@@ -1,0 +1,31 @@
+# Discord 승인 봇. ops-api 만 부르고 AWS 권한도 DB 계정도 없다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-approvals
+  annotations:
+    reloader.stakater.com/auto: "true"
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  # 둘이 함께 뜨면 같은 클릭에 두 번 답한다
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: ops-approvals }
+  template:
+    metadata:
+      labels: { app: ops-approvals }
+    spec:
+      {{- include "ops.pod" . | nindent 6 }}
+      containers:
+        - name: approvals
+          image: {{ include "ops.image" . }}
+          command: [python, -m, app.approvals]
+          envFrom:
+            - configMapRef: { name: ops-config }
+            - secretRef: { name: ops-approvals }
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 384Mi }

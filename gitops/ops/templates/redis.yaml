@@ -1,0 +1,68 @@
+# 큐(Redis Streams)와 캐시. 컨테이너가 다시 떠도 AOF 로 큐가 남는다
+# ponytail: emptyDir 라 Pod 가 지워지면 큐도 사라진다. 클러스터를 매일 내려 PVC 를 붙여도 하루를 넘기지 못한다. 상시 운영하면 PVC 로 바꾼다
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      {{- include "ops.pod" . | nindent 6 }}
+      containers:
+        - name: redis
+          image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # 7.4-alpine
+          # 메모리가 차면 만료 시각이 있는 캐시부터 지운다. 큐에는 만료 시각이 없다
+          args: [--appendonly, "yes", --maxmemory, 200mb, --maxmemory-policy, volatile-lru]
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec: { command: [redis-cli, ping] }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 20
+          securityContext:
+            # redis 이미지의 redis 사용자
+            runAsUser: 999
+            {{- include "ops.container" . | nindent 12 }}
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: { app: redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels: { app: redis }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [ops-api, ops-worker] }
+      ports:
+        - { port: 6379 }

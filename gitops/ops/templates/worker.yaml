@@ -1,0 +1,52 @@
+# 장애 분석과 일일 보고. DB 는 읽기만 하고(체크포인트 제외) 저장은 ops-api 로 보낸다
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  # Pod Identity 연결 대상(10-base iam.tf). worker_app 으로 접속하고 S3 security-scans/ 를 읽는다
+  name: ops-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-worker
+  annotations:
+    reloader.stakater.com/auto: "true"
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: ops-worker }
+  template:
+    metadata:
+      labels: { app: ops-worker }
+    spec:
+      {{- include "ops.pod" . | nindent 6 }}
+      serviceAccountName: ops-worker
+      # 하던 분석을 마치고 내려간다. 못 마치면 다른 worker 가 체크포인트부터 잇는다
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: wait
+          image: {{ include "ops.image" . }}
+          command: [python, -m, app.wait, --schema, --redis]
+          env: &env
+            - { name: DATABASE_URL, value: "postgresql://worker_app@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            # 배포 중에는 Pod 가 셋까지 뜬다. worker_app 의 연결 한도는 12 다
+            - { name: DB_POOL_MAX, value: "4" }
+          envFrom: &envFrom
+            - configMapRef: { name: ops-config }
+            - secretRef: { name: ops-worker }
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+      containers:
+        - name: worker
+          image: {{ include "ops.image" . }}
+          command: [python, -m, app.worker]
+          env: *env
+          envFrom: *envFrom
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+          resources:
+            requests: { cpu: 100m, memory: 768Mi }
+            limits: { memory: 1536Mi }

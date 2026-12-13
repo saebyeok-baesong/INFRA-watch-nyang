@@ -49,7 +49,7 @@ terraform/
 | §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀, 경보 규칙, AWS 대시보드, OPS 처리 시간 대시보드). Loki, Grafana 의 IAM 역할만 10-base |
 | §4.1 나머지 (kube-bench) | gitops 예정 | |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
-| §4.3 incident 네임스페이스 | gitops 예정 | 구성도 v6.1 에 따라 `watchnyang` namespace 로 이름을 바꾼다 |
+| §4.3 incident 네임스페이스 | gitops | `gitops/ops/`. 이름은 `watchnyang` 으로 바꿨다. 아래 "gitops OPS" |
 | §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 watchnyang, litellm DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
 | 문서에 없음. RDS 이벤트 알림 | 10-base | `aws_db_event_subscription.rds` → `aws_sns_topic.alerts` |
 | 문서에 없음. 경보 Discord 전달 | 10-base | `aws_lambda_function.discord_alerts` (코드 `terraform/lambda/discord-alerts/main.py`), `aws_sns_topic_subscription.alerts_discord`, `aws_cloudwatch_log_group.discord_alerts`. 정책은 `iam/policies/discord-alerts.json.tftpl` |
@@ -296,6 +296,28 @@ done
 매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다. `maemusae/openai` 는 지우지 않는다. 매무새 LiteLLM 을 따로 띄울 때 그 실제 키로 쓴다. `maemusae/litellm` 은 그 LiteLLM 의 `{"master_key", "salt_key"}` JSON 이고 아직 비어 있다.
 
 ## gitops OPS
+
+`gitops/apps/ops.yaml` 이 `gitops/ops/`(Helm 차트)를 namespace `watchnyang` 에 배포합니다. 이미지는 `gitops/apps/images.yaml` 의 `ops` 하나이고 명령만 다릅니다. 모두 ops 노드에 뜹니다.
+
+| 리소스 | 하는 일 |
+| --- | --- |
+| `ops-migrate` Job | sync 마다 먼저 돌며 테이블과 테이블 권한을 만든다 |
+| `ops-api` Deployment 1개, Service | 통합 API. ClusterIP 이고 밖으로 열지 않는다. monitoring, worker, 승인 봇만 부를 수 있다 |
+| `ops-worker` Deployment 2개 | 장애 분석, 일일 보고, 스캔 결과 수집, 빠진 이벤트 되살리기 |
+| `ops-approvals` Deployment 1개 | Discord 승인 봇 |
+| `redis` StatefulSet 1개 | 큐와 캐시. Pod 가 지워지면 비워진다 |
+
+처음 켜는 순서입니다. 앞의 것이 없으면 뒤의 것이 뜨지 않습니다.
+
+1. 10-base 를 apply 해 아래 비밀 두 개를 만들고 값을 넣는다. `watchnyang/alertmanager-token` 값이 비어 있으면 Alertmanager 도 뜨지 않아 모든 경보가 멈춘다. 그래서 값을 넣은 뒤에 `gitops/ops` 를 병합한다.
+2. 클러스터를 켜고 위 "ops DB 역할 만들기"를 한 번 실행한다. 그 전에는 `ops-migrate` 가 실패하고 나머지 OPS 는 뜨지 않는다. 실행한 뒤 Argo CD 에서 ops 앱을 다시 sync 한다.
+
+와치냥 자신의 경보(`OpsApiDown`, `OpsRedisDown`, `OpsLokiSweepStale`, `OpsEventRejected`, `OpsDeadLetters`)는 OPS 를 거치지 않고 Alertmanager 가 Discord 로 보냅니다. 규칙은 `gitops/monitoring/alert-rules.yaml` 에 있습니다.
+
+아직 없는 것은 다음과 같습니다.
+
+- 롤백 App 과 코드 읽기 App 의 키. 없는 동안 OPS 는 배포 이력, 롤백 버튼, 수정안 없이 원인 분석까지만 한다.
+- Pod 이벤트 근거. SPEC adr 0002 대로 OPS 가 Kubernetes API 대신 Loki 에서 읽게 바꾸기로 해서 `maemusae` 의 이벤트를 읽는 권한을 주지 않았다.
 
 OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토큰 하나가 새도 다른 프로그램의 일은 하지 못합니다.
 
