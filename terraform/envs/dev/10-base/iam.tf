@@ -9,12 +9,59 @@ locals {
     private_bucket_arn = aws_s3_bucket.this["private"].arn
     hosted_zone_arn    = "arn:aws:route53:::hostedzone/${var.route53_zone_id}"
     ops_dbuser_arn     = "arn:aws:rds-db:${var.region}:${var.aws_account_id}:dbuser:${module.rds["ops"].resource_id}"
+    service_dbuser_arn = "arn:aws:rds-db:${var.region}:${var.aws_account_id}:dbuser:${module.rds["service"].resource_id}"
+    secret_reader_arns = [for k in keys(local.service_secrets) : "arn:aws:iam::${var.aws_account_id}:role/${var.name}-secrets-${k}"]
     secret_arns = concat(
       ["arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${var.name}/*"],
       [for n in ["watchnyang", "services/maemusae"] : "arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${n}/*"],
       [for db in module.rds : db.master_secret_arn],
     )
   }
+}
+
+locals {
+  # 서비스 => 읽을 수 있는 비밀. 이름이 maemusae/ 로 시작해도 와치냥과 플랫폼 것이 섞여 있어 하나씩 적는다
+  service_secrets = {
+    maemusae = ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/maemusae/llm-key"]
+    # 매무새 가상 키는 와치냥 LiteLLM 이 아직 매무새 키를 등록하고 있어 넣는다. 매무새 LiteLLM 으로 옮기면 뺀다
+    watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "maemusae/discord", "maemusae/github-rollback-app", "services/maemusae/llm-key"]
+    platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook"]
+  }
+}
+
+# External Secrets 가 서비스마다 바꿔 쓰는 역할. SecretStore 의 provider.aws.role 에 적는다
+data "aws_iam_policy_document" "secret_reader_trust" {
+  statement {
+    # Pod Identity 세션 태그가 다음 역할로 이어져서 TagSession 이 없으면 AssumeRole 이 거부된다
+    actions = ["sts:AssumeRole", "sts:TagSession"]
+    principals {
+      type        = "AWS"
+      identifiers = [module.pod_identity.identities["external-secrets"].role_arn]
+    }
+  }
+}
+
+resource "aws_iam_role" "secret_reader" {
+  for_each = local.service_secrets
+
+  name               = "${var.name}-secrets-${each.key}"
+  description        = "External Secrets reads ${each.key} secrets"
+  assume_role_policy = data.aws_iam_policy_document.secret_reader_trust.json
+}
+
+resource "aws_iam_role_policy" "secret_reader" {
+  for_each = local.service_secrets
+
+  name = "secrets-read"
+  role = aws_iam_role.secret_reader[each.key].id
+  policy = templatefile("${local.policy_dir}/secrets-reader.json.tftpl", {
+    secret_arns = concat(
+      # Secrets Manager 가 ARN 끝에 무작위 6글자를 붙인다
+      [for n in each.value : "arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${n}-??????"],
+      # 매무새 api 의 DB 접속 정보
+      each.key == "maemusae" ? [module.rds["service"].master_secret_arn] : [],
+    )
+  })
 }
 
 module "pod_identity" {
@@ -31,9 +78,11 @@ module "pod_identity" {
       ebs-csi                      = { namespace = "kube-system", service_account = "ebs-csi-controller-sa", managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"] }
       ops-worker                   = { namespace = "watchnyang", service_account = "ops-worker", policy_json = templatefile("${local.policy_dir}/ops-worker.json.tftpl", local.policy_vars) }
       # 승인 봇(ops-approvals)은 통합 API 만 부르고 AWS 권한이 없어 여기에 없다
-      ops-api     = { namespace = "watchnyang", service_account = "ops-api", policy_json = templatefile("${local.policy_dir}/ops-api.json.tftpl", local.policy_vars) }
-      litellm     = { namespace = "watchnyang", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/litellm.json.tftpl", local.policy_vars) }
-      ops-migrate = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
+      ops-api = { namespace = "watchnyang", service_account = "ops-api", policy_json = templatefile("${local.policy_dir}/ops-api.json.tftpl", local.policy_vars) }
+      litellm = { namespace = "watchnyang", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/litellm.json.tftpl", local.policy_vars) }
+      # 매무새 LiteLLM. RDS service 의 litellm DB 만 쓴다
+      service-litellm = { namespace = "maemusae", service_account = "litellm", policy_json = templatefile("${local.policy_dir}/service-litellm.json.tftpl", local.policy_vars) }
+      ops-migrate     = { namespace = "watchnyang", service_account = "ops-migrate", policy_json = templatefile("${local.policy_dir}/ops-migrate.json.tftpl", local.policy_vars) }
     },
     var.route53_zone_id == "" ? {} : {
       external-dns = { namespace = "external-dns", service_account = "external-dns", policy_json = templatefile("${local.policy_dir}/external-dns.json.tftpl", local.policy_vars) }

@@ -102,6 +102,11 @@ output "prometheus_volume" {
   }
 }
 
+output "secret_reader_role_arns" {
+  description = "서비스 => SecretStore 의 provider.aws.role 에 적을 역할"
+  value       = { for k, r in aws_iam_role.secret_reader : k => r.arn }
+}
+
 output "app_secret_names" {
   value = [for s in aws_secretsmanager_secret.app : s.name]
 }

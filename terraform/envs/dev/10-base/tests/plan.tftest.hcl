@@ -42,7 +42,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops-api", "ops-migrate", "ops-worker"]
+    condition     = keys(module.pod_identity.identities) == ["api", "aws-load-balancer-controller", "ebs-csi", "external-secrets", "grafana", "litellm", "loki", "ops-api", "ops-migrate", "ops-worker", "service-litellm"]
     error_message = "Route53 영역이 없으면 ExternalDNS 역할을 만들지 않는다"
   }
 
@@ -238,20 +238,40 @@ run "private_prefixes" {
   override_resource {
     target          = module.rds["service"].aws_db_instance.this
     override_during = plan
-    values          = { master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-service" }] }
+    values          = { resource_id = "db-SERVICE", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-service" }] }
+  }
+
+  assert {
+    condition = (
+      !strcontains(aws_iam_role_policy.secret_reader["maemusae"].policy, ":secret:watchnyang/") &&
+      !anytrue([for n in ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "rds!"] : strcontains(aws_iam_role_policy.secret_reader["watchnyang"].policy, ":secret:${n}")]) &&
+      !anytrue([for k in ["maemusae", "watchnyang", "platform"] : strcontains(aws_iam_role_policy.secret_reader[k].policy, "/*")])
+    )
+    error_message = "매무새 역할은 와치냥 비밀을, 와치냥 역할은 매무새 비밀과 DB 비밀번호를 읽지 못한다"
+  }
+
+  assert {
+    condition     = toset(flatten(values(local.service_secrets))) == toset(concat([for s in aws_secretsmanager_secret.app : s.name], [for s in aws_secretsmanager_secret.llm : s.name]))
+    error_message = "비밀을 더하면 어느 서비스가 읽는지 local.service_secrets 에도 적는다"
+  }
+
+  assert {
+    condition     = jsondecode(module.pod_identity.policies["external-secrets"]).Statement[1].Resource == [for r in aws_iam_role.secret_reader : "arn:aws:iam::123456789012:role/${r.name}"]
+    error_message = "External Secrets 는 서비스별 비밀 읽기 역할로만 바꿔 쓸 수 있다"
   }
 
   # 정책 파일이 아니라 역할에 붙는 정책을 본다. 프로그램이 다른 계정으로 접속할 수 있게 되면 여기서 걸린다
   assert {
     condition = jsonencode({
       for k, p in module.pod_identity.policies : k => flatten([
-        for st in jsondecode(p).Statement : [for r in flatten([st.Resource]) : trimprefix(r, "arn:aws:rds-db:ap-northeast-2:123456789012:dbuser:db-OPS/")] if contains(flatten([st.Action]), "rds-db:connect")
+        for st in jsondecode(p).Statement : [for r in flatten([st.Resource]) : trimprefix(r, "arn:aws:rds-db:ap-northeast-2:123456789012:dbuser:")] if contains(flatten([st.Action]), "rds-db:connect")
       ]) if strcontains(p, "rds-db:connect")
       }) == jsonencode({
-      litellm     = ["litellm_app"]
-      ops-api     = ["ingest_app"]
-      ops-migrate = ["watchnyang_owner"]
-      ops-worker  = ["worker_app"]
+      litellm         = ["db-OPS/litellm_app"]
+      ops-api         = ["db-OPS/ingest_app"]
+      ops-migrate     = ["db-OPS/watchnyang_owner"]
+      ops-worker      = ["db-OPS/worker_app"]
+      service-litellm = ["db-SERVICE/litellm_app"]
     })
     error_message = "DB 계정은 프로그램마다 하나다. 쓰기 계정 ingest_app 은 ops-api 만 쓰고, 승인 봇은 DB 에 접속하지 못한다"
   }
@@ -349,12 +369,11 @@ run "trim_lists" {
 
   variables {
     ecr_repositories = { web = "saebyeok-baesong/SERVICE-maemusae", ops = "saebyeok-baesong/OPS-watch-nyang" }
-    databases        = { ops = { node_group = "ops" } }
   }
 
   assert {
-    condition     = keys(aws_ecr_repository.this) == ["ops", "web"] && keys(module.rds) == ["ops"]
-    error_message = "변수 목록에서 줄을 지우면 저장소와 DB 가 빠진다"
+    condition     = keys(aws_ecr_repository.this) == ["ops", "web"]
+    error_message = "변수 목록에서 줄을 지우면 저장소가 빠진다"
   }
 }
 
@@ -363,6 +382,16 @@ run "ops_db_required" {
 
   variables {
     databases = { service = { node_group = "app" } }
+  }
+
+  expect_failures = [var.databases]
+}
+
+run "service_db_required" {
+  command = plan
+
+  variables {
+    databases = { ops = { node_group = "ops" } }
   }
 
   expect_failures = [var.databases]
