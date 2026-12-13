@@ -26,7 +26,7 @@ locals {
 # NAT 는 시간당 요금이 붙어 클러스터와 함께 만들고 지운다. 출구 IP 는 10-base 의 EIP 라 매일 같다
 resource "aws_nat_gateway" "this" {
   allocation_id = local.base.nat_eip_allocation_id
-  subnet_id     = local.base.public_subnet_id
+  subnet_id     = local.base.public_subnet_ids_by_az[var.nat_availability_zone]
 }
 
 resource "aws_route" "private_nat" {
