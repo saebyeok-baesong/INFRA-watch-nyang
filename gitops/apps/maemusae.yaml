@@ -5,7 +5,7 @@ metadata:
   name: maemusae
   namespace: argocd
 spec:
-  project: default
+  project: maemusae
   source:
     repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
     targetRevision: main
