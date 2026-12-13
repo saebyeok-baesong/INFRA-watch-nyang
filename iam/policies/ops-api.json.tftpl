@@ -4,10 +4,7 @@
     {
       "Effect": "Allow",
       "Action": ["rds-db:connect"],
-      "Resource": [
-        "${ops_dbuser_arn}/incident_app",
-        "${ops_dbuser_arn}/security_app"
-      ]
+      "Resource": "${ops_dbuser_arn}/ingest_app"
     }
   ]
 }

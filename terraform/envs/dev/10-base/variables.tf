@@ -77,7 +77,7 @@ variable "rds_availability_zone" {
 
 variable "databases" {
   description = <<-EOT
-    RDS PostgreSQL 인스턴스. 키가 식별자 접미사와 DB 이름이 된다. ops 안의 incident, security DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
+    RDS PostgreSQL 인스턴스. 키가 식별자 접미사와 DB 이름이 된다. ops 안의 watchnyang, litellm DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
     node_group 은 이 RDS 에 접속할 수 있는 유일한 노드그룹이다(RDS 마다 보안 그룹을 따로 둔다).
     availability_zone 을 바꾸면 인스턴스를 새로 만든다. 이미 있는 RDS 는 docs/runbooks/rds-az-move.md 대로 먼저 옮긴 뒤 바꾼다.
   EOT
