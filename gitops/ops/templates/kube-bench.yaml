@@ -1,0 +1,97 @@
+# 노드 설정을 CIS EKS 기준으로 하루 한 번 검사해 통합 API 로 보낸다. 다음 날 9시(KST) 보안 일일 보고에 들어간다
+# 세 노드그룹이 같은 AMI 와 시작 템플릿을 써서 ops 노드 하나만 검사한다
+# 손으로 한 번 돌리기: kubectl -n watchnyang create job --from=cronjob/kube-bench kube-bench-manual
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kube-bench
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: SecretStore, name: ops-aws }
+  target: { name: kube-bench }
+  data:
+    - secretKey: SECURITY_REPORT_TOKEN
+      remoteRef: { key: watchnyang/ops, property: SECURITY_REPORT_TOKEN }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kube-bench
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # 13:40 에 클러스터를 올리기 시작해 14:00 쯤 쓸 수 있다
+  schedule: "30 14 * * *"
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  # 클러스터를 늦게 올린 날도 2시간 안이면 돈다
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: { app: kube-bench }
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            role: ops
+          tolerations:
+            - { key: role, operator: Equal, value: ops, effect: NoSchedule }
+          # kubelet 의 실행 인자를 읽으려면 호스트 프로세스가 보여야 한다
+          hostPID: true
+          initContainers:
+            # root 로 호스트 파일을 읽는 컨테이너다. 토큰은 주지 않는다
+            - name: scan
+              image: docker.io/aquasec/kube-bench@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea # v0.17.0
+              command: [kube-bench, run, --targets, node, --benchmark, eks-1.8.0, --json, --outputfile, /out/report.json]
+              securityContext:
+                allowPrivilegeEscalation: false
+                # root 만 읽을 수 있는 호스트 파일을 본다. 쓰기 권한은 주지 않는다
+                capabilities: { drop: [ALL], add: [DAC_READ_SEARCH] }
+                readOnlyRootFilesystem: true
+              resources: &resources
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: out, mountPath: /out }
+                - { name: kubelet, mountPath: /var/lib/kubelet, readOnly: true }
+                - { name: systemd, mountPath: /etc/systemd, readOnly: true }
+                - { name: kubernetes, mountPath: /etc/kubernetes, readOnly: true }
+          containers:
+            - name: send
+              image: {{ include "ops.image" . }}
+              command:
+                - python
+                - -c
+                - |
+                  import json, os, urllib.request
+                  report = json.load(open("/out/report.json"))
+                  # 검사가 하나도 돌지 않았으면 "문제 0건" 으로 저장하지 않고 실패한다
+                  assert report["Totals"]["total_pass"], report["Totals"]
+                  req = urllib.request.Request(
+                      "http://ops-api:8000/api/v1/security/kube-bench",
+                      data=json.dumps({"target": "maemusae-eks", "report": report}).encode(),
+                      headers={"Authorization": "Bearer " + os.environ["SECURITY_REPORT_TOKEN"], "Content-Type": "application/json"},
+                  )
+                  print(urllib.request.urlopen(req, timeout=30).read().decode())
+              envFrom:
+                - secretRef: { name: kube-bench }
+              securityContext:
+                {{- include "ops.container" . | nindent 16 }}
+                runAsNonRoot: true
+                runAsUser: 10001
+              resources: *resources
+              volumeMounts:
+                - { name: out, mountPath: /out, readOnly: true }
+          volumes:
+            - { name: out, emptyDir: {} }
+            - { name: kubelet, hostPath: { path: /var/lib/kubelet, type: Directory } }
+            - { name: systemd, hostPath: { path: /etc/systemd, type: Directory } }
+            - { name: kubernetes, hostPath: { path: /etc/kubernetes, type: Directory } }

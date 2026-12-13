@@ -47,7 +47,7 @@ terraform/
 | §4.1 LB Controller, External Secrets, ExternalDNS, Argo CD | 30-platform | `modules/platform/main.tf` `helm_release.*` |
 | §4.1 Alloy | gitops | `gitops/apps/alloy-logs.yaml`(DaemonSet, Pod 로그), `gitops/apps/alloy.yaml`(Deployment 1개, Pod 이벤트, 지표, `/health/ready` 탐침). 받는 주소는 아래 "Alloy 가 보내는 곳" |
 | §4.1 Loki, Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter | gitops | `gitops/apps/loki.yaml`, `gitops/apps/kube-prometheus-stack.yaml`, `gitops/monitoring/`(Prometheus 정적 PV, Grafana 관리자 비밀, 경보 규칙, AWS 대시보드, OPS 처리 시간 대시보드). Loki, Grafana 의 IAM 역할만 10-base |
-| §4.1 나머지 (kube-bench) | gitops 예정 | |
+| §4.1 kube-bench | gitops | `gitops/ops/templates/kube-bench.yaml`. 매일 14:30 KST 에 ops 노드를 CIS EKS 1.8.0 기준으로 검사해 통합 API 로 보낸다 |
 | §4.2 앱 네임스페이스 | gitops | `gitops/maemusae/`. 아래 "gitops 매무새 앱" |
 | §4.3 incident 네임스페이스 | gitops | `gitops/ops/`. 이름은 `watchnyang` 으로 바꿨다. 아래 "gitops OPS" |
 | §5.1 RDS x3, db.t4g.micro, 서브넷 그룹 하나, `manage_master_user_password` | 10-base | `envs/dev/10-base/data.tf` `module.rds` 2개 service, ops (변수 `databases`, `rds_availability_zone`), `aws_db_subnet_group.this` (DB 서브넷만). ops 안의 watchnyang, litellm DB 와 역할은 `terraform/sql/ops-db-roles.sql` |
