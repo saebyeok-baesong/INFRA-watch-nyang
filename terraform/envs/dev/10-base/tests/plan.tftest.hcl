@@ -27,8 +27,8 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(aws_ecr_repository.this) == ["api", "ops", "web"]
-    error_message = "ECR 저장소는 SERVICE 의 web, api 와 OPS 이미지 하나(ops)"
+    condition     = keys(aws_ecr_repository.this) == ["api", "ops", "ops-web", "web"]
+    error_message = "ECR 저장소는 매무새의 web, api, OPS 이미지 하나(ops), 와치냥 Web(ops-web)"
   }
 
   assert {
@@ -37,7 +37,7 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(aws_iam_role.ecr_push) == ["saebyeok-baesong/OPS-watch-nyang", "saebyeok-baesong/SERVICE-maemusae"]
+    condition     = keys(aws_iam_role.ecr_push) == ["saebyeok-baesong/OPS-watch-nyang", "saebyeok-baesong/SERVICE-maemusae", "saebyeok-baesong/SERVICE-watch-nyang"]
     error_message = "ECR push 역할은 GitHub 저장소마다 하나"
   }
 
