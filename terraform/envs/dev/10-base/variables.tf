@@ -158,6 +158,8 @@ variable "ecr_repositories" {
     web = "saebyeok-baesong/SERVICE-maemusae"
     api = "saebyeok-baesong/SERVICE-maemusae"
     ops = "saebyeok-baesong/OPS-watch-nyang"
+    # 와치냥 Web. web 은 매무새 것이다
+    ops-web = "saebyeok-baesong/SERVICE-watch-nyang"
   }
 }
 
@@ -171,9 +173,10 @@ variable "github_oidc_repositories" {
   description = "GitHub 저장소(owner/repo) => OIDC sub 에 나오는 이름(owner@ID/repo@ID). 새 저장소는 sub 에 숫자 ID 가 붙는다. 값은 gh api repos/<owner>/<repo>/actions/oidc/customization/sub 의 sub_claim_prefix 에서 repo: 를 뺀 것"
   type        = map(string)
   default = {
-    "saebyeok-baesong/SERVICE-maemusae"  = "saebyeok-baesong@360727125/SERVICE-maemusae@1469676846"
-    "saebyeok-baesong/OPS-watch-nyang"   = "saebyeok-baesong@360727125/OPS-watch-nyang@1470288960"
-    "saebyeok-baesong/INFRA-watch-nyang" = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
+    "saebyeok-baesong/SERVICE-maemusae"    = "saebyeok-baesong@360727125/SERVICE-maemusae@1469676846"
+    "saebyeok-baesong/SERVICE-watch-nyang" = "saebyeok-baesong@360727125/SERVICE-watch-nyang@1492490995"
+    "saebyeok-baesong/OPS-watch-nyang"     = "saebyeok-baesong@360727125/OPS-watch-nyang@1470288960"
+    "saebyeok-baesong/INFRA-watch-nyang"   = "saebyeok-baesong@360727125/INFRA-watch-nyang@1470289045"
   }
 }
 
