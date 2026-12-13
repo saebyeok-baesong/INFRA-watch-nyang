@@ -91,8 +91,8 @@ variable "databases" {
   default = {
     # 서비스(Data Plane). 매무새 api, migrate, account-purge 가 app 노드에서 접속한다
     service = { node_group = "app" }
-    # 와치냥(Control Plane). 목표는 2c 지만 아직 2a 에 있다. docs/runbooks/rds-az-move.md 대로 옮긴 뒤 여기에 2c 를 적는다
-    ops = { node_group = "ops" }
+    # 와치냥(Control Plane). ops 노드와 같은 2c 에 둬 매무새 쪽 AZ 가 멈춰도 와치냥이 DB 를 쓴다
+    ops = { node_group = "ops", availability_zone = "ap-northeast-2c" }
   }
 
   validation {

@@ -174,8 +174,8 @@ run "rds_wiring" {
   }
 
   assert {
-    condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2a"
-    error_message = "RDS 2개 모두 지금은 2a 다. ops 는 AWS 에서 2c 로 먼저 옮긴 뒤 바꾼다. 여기서 먼저 바꾸면 인스턴스를 새로 만들려고 한다"
+    condition     = module.rds["service"].availability_zone == "ap-northeast-2a" && module.rds["ops"].availability_zone == "ap-northeast-2c"
+    error_message = "RDS 는 쓰는 노드와 같은 AZ 에 둔다. service 는 2a, ops 는 2c 다. 바꾸려면 AWS 에서 먼저 옮긴다(docs/runbooks/rds-az-move.md)"
   }
 
   assert {
