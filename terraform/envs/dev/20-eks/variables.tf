@@ -26,6 +26,12 @@ variable "kubernetes_version" {
   default     = "1.35"
 }
 
+variable "nat_availability_zone" {
+  description = "NAT Gateway 를 둘 AZ. 와치냥과 같은 AZ 에 둬 매무새 쪽 AZ 가 멈춰도 와치냥이 Discord 로 알린다"
+  type        = string
+  default     = "ap-northeast-2c"
+}
+
 variable "node_groups" {
   description = "노드그룹 이름 => AZ 와 인스턴스. 이름이 노드 라벨과 taint role=<이름> 이 된다. 이미지가 arm64 라 Graviton 이어야 한다"
   type = map(object({
@@ -35,7 +41,7 @@ variable "node_groups" {
   }))
   default = {
     app      = { az = "ap-northeast-2a" }
-    ops      = { az = "ap-northeast-2a" }
+    ops      = { az = "ap-northeast-2c" }
     platform = { az = "ap-northeast-2c" }
   }
 }

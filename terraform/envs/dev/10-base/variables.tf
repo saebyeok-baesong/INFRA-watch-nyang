@@ -26,13 +26,24 @@ variable "vpc_cidr" {
   default     = "10.50.0.0/16"
 }
 
-variable "public_subnet" {
-  description = "퍼블릭 서브넷 (NAT, NLB)"
-  type = object({
-    az   = string
-    cidr = string
-  })
-  default = { az = "ap-northeast-2a", cidr = "10.50.200.0/24" }
+variable "public_subnets" {
+  description = "AZ => 퍼블릭 서브넷 CIDR (로드밸런서, NAT)"
+  type        = map(string)
+  default = {
+    "ap-northeast-2a" = "10.50.200.0/24"
+    "ap-northeast-2c" = "10.50.201.0/24"
+  }
+}
+
+variable "nlb_availability_zone" {
+  description = "Traefik 의 NLB 를 둘 AZ. gitops/apps/traefik.yaml 의 aws-load-balancer-subnets 와 같아야 한다"
+  type        = string
+  default     = "ap-northeast-2a"
+
+  validation {
+    condition     = contains(keys(var.public_subnets), var.nlb_availability_zone)
+    error_message = "nlb_availability_zone 은 public_subnets 의 AZ 중 하나여야 한다."
+  }
 }
 
 variable "private_subnets" {
@@ -80,7 +91,7 @@ variable "databases" {
   default = {
     # 서비스(Data Plane). 매무새 api, migrate, account-purge 가 app 노드에서 접속한다
     service = { node_group = "app" }
-    # 와치냥(Control Plane). 지금은 service 와 같은 2a. 2c 로 가르는 것은 Multi-AZ 검토와 함께 추후 정한다
+    # 와치냥(Control Plane). 목표는 2c 지만 아직 2a 에 있다. docs/runbooks/rds-az-move.md 대로 옮긴 뒤 여기에 2c 를 적는다
     ops = { node_group = "ops" }
   }
 

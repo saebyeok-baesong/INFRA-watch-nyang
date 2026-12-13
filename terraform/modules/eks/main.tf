@@ -190,6 +190,8 @@ resource "aws_eks_addon" "after_nodes" {
         extraVolumeTags = var.tags
       })
     }
+    # 매무새 HPA 가 보는 Pod 사용량. 잠깐 멈춰도 HPA 가 지금 Pod 수를 유지하므로 1개만 띄운다
+    metrics-server = merge(local.platform_placement, { replicas = 1 })
   }
 
   cluster_name                = aws_eks_cluster.this.name
