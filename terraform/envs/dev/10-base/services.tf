@@ -38,6 +38,12 @@ resource "aws_secretsmanager_secret" "llm" {
   name = each.key
 }
 
+resource "aws_secretsmanager_secret" "ops" {
+  for_each = toset(var.ops_secrets)
+
+  name = each.key
+}
+
 resource "aws_sesv2_email_identity" "report" {
   count = var.ses_domain == "" ? 0 : 1
 
