@@ -316,8 +316,7 @@ done
 
 아직 없는 것은 다음과 같습니다.
 
-- 롤백 App 과 코드 읽기 App 의 키. 없는 동안 OPS 는 배포 이력, 롤백 버튼, 수정안 없이 원인 분석까지만 한다.
-- Pod 이벤트 근거. SPEC adr 0002 대로 OPS 가 Kubernetes API 대신 Loki 에서 읽게 바꾸기로 해서 `maemusae` 의 이벤트를 읽는 권한을 주지 않았다.
+- 코드 읽기 App 의 키. 없는 동안 OPS 는 수정안 없이 원인 분석까지만 한다.
 
 OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토큰 하나가 새도 다른 프로그램의 일은 하지 못합니다.
 
@@ -344,7 +343,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --
 | §3.3 코어타임 09:30-18:00 | 평일 13:40-17:30 KST | 운영 결정 표 참고 |
 | §4.3 approvals 에 Argo CD 롤백 권한 필요 | Argo CD 권한을 주지 않는다. approvals 는 INFRA 레포에 revert PR 을 열고 merge 해서 되돌린다 | Git 이 배포 기록의 원본으로 남는다. IAM 이나 Argo CD RBAC 설정이 필요 없다 |
 | §6 ECR 이미지 FE, BE, webhook, worker, approvals, migrate | `web`, `api`(SERVICE 가 push), `ops`(OPS 가 push) 3개 | migrate 는 api 이미지로 `alembic upgrade head` 를 돌려 따로 두지 않는다. OPS 는 이미지 하나에 진입점 api, worker, approvals 를 둔다. 운영 결정 표 참고 |
-| §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App private key)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
+| §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App 의 ID, 설치 ID, private key 를 담은 JSON)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
 | 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-worker` 의 읽기 권한 | 위 "보안 스캔 업로드" |
 | §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "NLB 경보는 미리 만들 수 없습니다" |
 | §6 CloudWatch 로그 그룹 | Discord 경보 Lambda 의 로그 그룹 하나(14일)만 만든다 | 앱과 플랫폼 로그는 Loki 로 간다. 컨트롤 플레인 로그는 매일 지우는 클러스터라 끈다 |
