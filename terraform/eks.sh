@@ -113,6 +113,20 @@ kubeconfig() {
   aws eks update-kubeconfig --region "$REGION" --name "$NAME" --kubeconfig "$KUBECONFIG" >/dev/null
 }
 
+# Alertmanager 중단 경보(10-base heartbeat.tf)는 클러스터가 떠 있어야 하는 동안에만 알린다.
+# 켤 때 첫 신호를 대신 보낸다. Alertmanager 가 끝내 뜨지 않아도 20분 뒤 신호가 끊겨 경보가 울린다
+heartbeat_on() {
+  aws sns publish --region "$REGION" --topic-arn "arn:aws:sns:$REGION:$TF_VAR_aws_account_id:$NAME-alertmanager-heartbeat" \
+    --subject heartbeat --message "eks.sh up" >/dev/null
+  aws cloudwatch enable-alarm-actions --region "$REGION" --alarm-names "$NAME-alertmanager-heartbeat"
+}
+
+# 끄지 못해도 정리는 이어 간다. 클러스터를 남기는 것보다 잘못 온 경보 하나가 낫다
+heartbeat_off() {
+  aws cloudwatch disable-alarm-actions --region "$REGION" --alarm-names "$NAME-alertmanager-heartbeat" ||
+    log "could not disable $NAME-alertmanager-heartbeat alarm"
+}
+
 up() {
   local start=$SECONDS
   (($(TZ=Asia/Seoul date +%u) <= 5)) || die "weekend: core time is weekdays only"
@@ -124,6 +138,7 @@ up() {
   tf_init "$PLATFORM"
   terraform -chdir="$PLATFORM" apply -input=false -auto-approve -lock-timeout=5m
   kubectl get nodes -L role
+  heartbeat_on
   log "up took $((SECONDS - start))s"
   terraform -chdir="$EKS" output
 }
@@ -188,6 +203,7 @@ drain() {
 
 down() {
   local start=$SECONDS status
+  heartbeat_off
   status="$(cluster_status)"
   tf_init "$PLATFORM"
   if [[ "$status" == ACTIVE ]]; then

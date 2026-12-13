@@ -69,9 +69,14 @@ spec:
               group_interval: 5m
               repeat_interval: 4h
               routes:
-                # Watchdog 은 늘 울리는 생존 신호다
+                # Watchdog 은 늘 울리는 생존 신호다. 끊기면 CloudWatch 가 알린다(10-base heartbeat.tf)
+                - receiver: heartbeat
+                  matchers: [alertname="Watchdog"]
+                  group_wait: 0s
+                  group_interval: 1m
+                  repeat_interval: 1m
                 - receiver: "null"
-                  matchers: ['alertname=~"Watchdog|InfoInhibitor"']
+                  matchers: [alertname="InfoInhibitor"]
                 - receiver: "null"
                   matchers: ['severity="info"']
                 # 이름은 OPS app/alerts.py 의 ALERT_KINDS 와 같다
@@ -84,6 +89,14 @@ spec:
                 - receiver: discord
             receivers:
               - name: "null"
+              # 인증은 Pod Identity(10-base iam.tf 의 alertmanager)
+              - name: heartbeat
+                sns_configs:
+                  - topic_arn: arn:aws:sns:ap-northeast-2:646170419715:maemusae-alertmanager-heartbeat
+                    sigv4: { region: ap-northeast-2 }
+                    subject: heartbeat
+                    message: alive
+                    send_resolved: false
               - name: discord
                 discord_configs:
                   - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url
