@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: litellm-keys
+spec:
+  template:
+    spec:
+      nodeSelector:
+        role: ops
+      tolerations:
+        - { key: role, operator: Equal, value: ops, effect: NoSchedule }
+      containers:
+        - name: keys
+          env:
+            - name: KEY_SPECS
+              value: |
+                [
+                  {"key_env": "OPS_KEY", "key_alias": "watchnyang-ops", "models": ["gpt-4.1-mini", "gpt-4.1"], "max_budget": 20, "budget_duration": "30d", "rpm_limit": 120}
+                ]

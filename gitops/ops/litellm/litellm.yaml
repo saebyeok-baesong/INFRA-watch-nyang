@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+spec:
+  template:
+    spec:
+      nodeSelector:
+        role: ops
+      tolerations:
+        - { key: role, operator: Equal, value: ops, effect: NoSchedule }
+      containers:
+        - name: litellm
+          env:
+            - { name: DATABASE_HOST, value: maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com }

@@ -1,5 +1,5 @@
+# 두 LiteLLM 의 공통 정의. 노드, DB, 비밀, 키 한도는 gitops/ops/litellm 과 gitops/maemusae/litellm 이 정한다
 resources:
-  - secrets.yaml
   - litellm.yaml
   - keys-job.yaml
 configMapGenerator:

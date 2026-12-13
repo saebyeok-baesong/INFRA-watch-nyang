@@ -1,4 +1,4 @@
-# LiteLLM 프록시(구성도 v6.1). 실제 OpenAI 키는 여기에만 두고, 매무새와 와치냥은 각자 가상 키로 부른다
+# 와치냥 LiteLLM 프록시. 실제 OpenAI 키는 여기에만 두고 OPS 는 가상 키로 부른다. 매무새 것은 maemusae-litellm.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
     targetRevision: main
-    path: gitops/litellm
+    path: gitops/ops/litellm
   destination:
     server: https://kubernetes.default.svc
     namespace: watchnyang

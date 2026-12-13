@@ -32,8 +32,8 @@ export TF_VAR_admin_principal_arns="$(gh variable get EKS_ADMIN_PRINCIPAL_ARNS)"
 ```sh
 test "$TF_VAR_aws_account_id" = "$(gh variable get AWS_ACCOUNT_ID)" && echo "계정 맞음"      # 계정 맞음
 gh pr view 64 --json state -q .state                                                          # MERGED
-for s in watchnyang/ops watchnyang/alertmanager-token maemusae/github-rollback-app; do
-  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 세 번
+for s in watchnyang/ops watchnyang/alertmanager-token maemusae/github-rollback-app maemusae/litellm; do
+  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 네 번
 done
 aws cloudwatch describe-alarms --alarm-names maemusae-alertmanager-heartbeat \
   --query 'MetricAlarms[0].ActionsEnabled'                                                    # false
@@ -53,7 +53,7 @@ kubectl get nodes -L role        # app, ops, platform 노드가 모두 Ready
 
 장소를 옮겨 IP 가 바뀌면 `kubectl` 이 응답하지 않습니다. `terraform/eks.sh up` 을 다시 실행하면 새 IP 로 바뀝니다.
 
-## 3. ops DB 역할 만들기 (처음 한 번)
+## 3. DB 역할 만들기 (처음 한 번)
 
 이것을 하기 전에는 `ops-migrate` 가 실패하고 OPS 가 뜨지 않습니다. `OpsApiDown` 경보가 Discord 에 와도 이 단계까지는 정상입니다.
 
@@ -72,6 +72,20 @@ terraform -chdir=terraform/envs/dev/10-base init -input=false -reconfigure -back
 kubectl -n argocd patch application ops --type merge -p '{"operation":{"sync":{}}}'
 ```
 
+- [ ] 매무새 LiteLLM 의 DB 도 만듭니다. 이것을 하기 전에는 `maemusae` 의 `litellm` Pod 가 뜨지 않고 매무새의 AI 분석이 실패합니다. 로그인 같은 나머지 기능은 됩니다. 마지막 줄들에 `ERROR` 가 없어야 합니다.
+
+```sh
+dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
+{
+  aws secretsmanager get-secret-value --secret-id "$(jq -r .service.master_secret_arn <<<"$dbs")" --query SecretString --output text | jq -r .password
+  cat terraform/sql/service-db-roles.sql
+} | kubectl run service-db-roles --rm -i --restart=Never --image=postgres:17 \
+  --overrides='{"apiVersion":"v1","spec":{"nodeSelector":{"role":"app"},"tolerations":[{"key":"role","operator":"Equal","value":"app","effect":"NoSchedule"}]}}' \
+  --env PGHOST="$(jq -r .service.address <<<"$dbs")" --env PGUSER=maemusae --env PGDATABASE=service --env PGSSLMODE=require \
+  -- sh -c 'read -r PGPASSWORD && export PGPASSWORD && exec psql'
+kubectl -n maemusae rollout restart deploy/litellm
+```
+
 ## 4. 떠 있는지 확인
 
 - [ ] Argo CD 앱이 모두 `Synced`, `Healthy` 입니다.
@@ -88,6 +102,13 @@ kubectl -n watchnyang get externalsecrets        # 모두 SecretSynced
 kubectl -n watchnyang logs deploy/ops-approvals --tail=20
 kubectl -n watchnyang exec deploy/ops-api -- python -c \
   "import urllib.request as u; print(u.urlopen('http://localhost:8000/readyz').read().decode())"
+```
+
+- [ ] 매무새 LiteLLM 이 떴고 가상 키가 등록됐습니다. 로그에 `"key_alias": "maemusae", "status": 200` 이 나옵니다.
+
+```sh
+kubectl -n maemusae rollout status deploy/litellm --timeout=5m
+kubectl -n maemusae logs job/litellm-keys
 ```
 
 - [ ] worker 가 Loki 를 읽습니다. 숫자가 나오고 120 아래면 정상입니다. 뜬 뒤 2~3분 걸립니다.

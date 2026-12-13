@@ -249,7 +249,7 @@ run "private_prefixes" {
   assert {
     condition = (
       !strcontains(aws_iam_role_policy.secret_reader["maemusae"].policy, ":secret:watchnyang/") &&
-      !anytrue([for n in ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "rds!"] : strcontains(aws_iam_role_policy.secret_reader["watchnyang"].policy, ":secret:${n}")]) &&
+      !anytrue([for n in ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/", "rds!"] : strcontains(aws_iam_role_policy.secret_reader["watchnyang"].policy, ":secret:${n}")]) &&
       !anytrue([for k in ["maemusae", "watchnyang", "platform"] : strcontains(aws_iam_role_policy.secret_reader[k].policy, "/*")])
     )
     error_message = "매무새 역할은 와치냥 비밀을, 와치냥 역할은 매무새 비밀과 DB 비밀번호를 읽지 못한다"

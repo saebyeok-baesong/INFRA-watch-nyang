@@ -1,0 +1,7 @@
+# 와치냥 LiteLLM. 공통 정의에 이 서비스의 노드, DB, 키 한도를 더한다
+resources:
+  - ../../litellm
+  - secrets.yaml
+patches:
+  - path: litellm.yaml
+  - path: keys-job.yaml
