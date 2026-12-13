@@ -4,7 +4,20 @@ import sys
 import types
 
 sys.dont_write_bytecode = True
-sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: None)
+
+# describe_events 가 돌려줄 최근 이벤트. None 이면 호출이 실패한 것처럼 한다
+recent = []
+
+
+class FakeRds:
+    def describe_events(self, **kw):
+        assert kw["SourceType"] == "db-instance" and kw["Duration"] == 30, kw
+        if recent is None:
+            raise RuntimeError("AccessDenied")
+        return {"Events": [{"Message": m} for m in recent]}
+
+
+sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: FakeRds() if name == "rds" else None)
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import main  # noqa: E402
 
@@ -26,21 +39,83 @@ def rds(event_id, text):
     })
 
 
-main.handler(sns(rds("RDS-EVENT-0087", "DB instance stopped")), None)
-main.handler(sns(rds("RDS-EVENT-0088", "DB instance started")), None)
-assert sent == [], "daily ops stop/start is skipped"
+def cw(name, new, old, reason, metric="", desc=None):
+    m = {"AlarmName": name, "NewStateValue": new, "OldStateValue": old, "NewStateReason": reason,
+         "Trigger": {"MetricName": metric}}
+    if desc:
+        m["AlarmDescription"] = desc
+    return json.dumps(m)
 
-main.handler(sns(rds("RDS-EVENT-0154", "DB instance is being started due to it exceeding the maximum allowed time being stopped.")), None)
-assert sent[-1].startswith("**RDS maemusae-ops** RDS-EVENT-0154\nDB instance is being started"), sent[-1]
+
+# 1. 매일 끄고 켜기, 7일 한도 자동 시작은 보내지 않는다
+for eid, text in [("RDS-EVENT-0087", "DB instance stopped"), ("RDS-EVENT-0088", "DB instance started"),
+                  ("RDS-EVENT-0154", "DB instance is being started due to it exceeding the maximum allowed time being stopped.")]:
+    main.handler(sns(rds(eid, text)), None)
+assert sent == [], sent
+
+# 2. 방금 켠 DB 의 재시작, 복구 이벤트는 보내지 않는다 (2026-12-14 01:57 에 온 묶음)
+recent = ["Recovery of the DB instance has started.", "DB instance started"]
+for eid, text in [("RDS-EVENT-0020", "Recovery of the DB instance has started."),
+                  ("RDS-EVENT-0021", "Recovery of the DB instance is complete."),
+                  ("RDS-EVENT-0006", "DB instance restarted")]:
+    main.handler(sns(rds(eid, text)), None)
+assert sent == [], sent
+
+# 3. 켜져 있던 DB 가 스스로 재시작하면 보낸다. "has started" 는 시작 이벤트로 치지 않는다
+recent = ["Recovery of the DB instance has started."]
+main.handler(sns(rds("RDS-EVENT-0006", "DB instance restarted")), None)
+assert sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0006\nDB instance restarted"), sent[-1]
 assert "dbinstance:id=maemusae-ops" in sent[-1], "rds message keeps the console link"
 
-main.handler(sns(json.dumps({"AlarmName": "maemusae-ops-cpu", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed"})), None)
-assert sent[-1] == "**ALARM** maemusae-ops-cpu\nThreshold Crossed", sent[-1]
+# 4. 최근 이벤트를 읽지 못하면 놓치지 않게 보낸다
+recent = None
+main.handler(sns(rds("RDS-EVENT-0020", "Recovery of the DB instance has started.")), None)
+assert "RDS-EVENT-0020" in sent[-1], sent[-1]
+recent = []
 
-main.handler(sns(json.dumps({"AlarmName": "maemusae-coretime-probe", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed",
-                             "AlarmDescription": "watchnyang.click 이 밖에서 열리지 않는다"})), None)
-assert sent[-1] == "**ALARM** maemusae-coretime-probe\nThreshold Crossed\nwatchnyang.click 이 밖에서 열리지 않는다", sent[-1]
+# 5. 목록에 없는 RDS 이벤트(장애, 저장 공간 부족 등)는 그대로 보낸다
+main.handler(sns(rds("RDS-EVENT-0031", "DB instance put into incompatible-parameters state")), None)
+assert sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0031"), sent[-1]
 
+n = len(sent)
+# 6. DB 를 켜서 데이터 없음 -> OK 가 된 경보 세 개는 보내지 않는다 (2026-12-14 01:57 에 온 묶음)
+main.handler(sns(cw("maemusae-ops-free-storage", "OK", "INSUFFICIENT_DATA",
+                    "Threshold Crossed: 1 datapoint [1.8289053696E10 (13/12/26 16:57:00)] was not less than the threshold (2.147483648E9).",
+                    "FreeStorageSpace", "maemusae-ops: 남은 저장 공간 2GiB 미만")), None)
+main.handler(sns(cw("maemusae-ops-connections", "OK", "INSUFFICIENT_DATA",
+                    "Threshold Crossed: 1 datapoint [0.0 (13/12/26 16:57:00)] was not greater than the threshold (70.0).",
+                    "DatabaseConnections", "maemusae-ops: 연결 70개 초과")), None)
+# 7. DB 를 꺼서 데이터 없음이 된 것도 보내지 않는다
+main.handler(sns(cw("maemusae-ops-cpu", "INSUFFICIENT_DATA", "OK", "Insufficient Data", "CPUUtilization")), None)
+assert len(sent) == n, sent[n:]
+
+# 8. 진짜 경보는 설명, 지금 값, KST 시각과 함께 보낸다
+main.handler(sns(cw("maemusae-ops-cpu", "ALARM", "OK",
+                    "Threshold Crossed: 3 datapoints [92.345 (14/12/26 05:10:00), 90.0 (14/12/26 05:05:00)] were greater than the threshold (80.0).",
+                    "CPUUtilization", "maemusae-ops: CPU 80% 초과")), None)
+assert sent[-1] == "🚨 **경보** maemusae-ops: CPU 80% 초과\n지금 값 92.3% (12-14 14:10 KST)\n경보 이름: maemusae-ops-cpu", sent[-1]
+
+main.handler(sns(cw("maemusae-ops-free-storage", "ALARM", "OK",
+                    "Threshold Crossed: 3 datapoints [1.5E9 (14/12/26 05:10:00)] were less than the threshold (2.147483648E9).",
+                    "FreeStorageSpace", "maemusae-ops: 남은 저장 공간 2GiB 미만")), None)
+assert "지금 값 1.4GiB" in sent[-1], sent[-1]
+
+# 9. 경보에서 풀린 OK 는 회복으로 보낸다
+main.handler(sns(cw("maemusae-ops-cpu", "OK", "ALARM",
+                    "Threshold Crossed: 1 datapoint [12.0 (14/12/26 05:30:00)] was not greater than the threshold (80.0).",
+                    "CPUUtilization", "maemusae-ops: CPU 80% 초과")), None)
+assert sent[-1].startswith("✅ **회복** maemusae-ops: CPU 80% 초과 상태가 끝났다\n지금 값 12.0% (12-14 14:30 KST)"), sent[-1]
+
+# 10. 값을 꺼내지 못하는 경보(외부 점검 등)는 원래 이유를 보낸다
+main.handler(sns(cw("maemusae-coretime-probe", "ALARM", "OK", "Threshold Crossed: no datapoints were received",
+                    "Healthy", "watchnyang.click 이 밖에서 열리지 않는다")), None)
+assert sent[-1] == "🚨 **경보** watchnyang.click 이 밖에서 열리지 않는다\nThreshold Crossed: no datapoints were received\n경보 이름: maemusae-coretime-probe", sent[-1]
+
+# 11. 설명 없는 경보는 이름으로 보낸다
+main.handler(sns(json.dumps({"AlarmName": "maemusae-x", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed"})), None)
+assert sent[-1] == "🚨 **경보** maemusae-x\nThreshold Crossed", sent[-1]
+
+# 12. 모양을 모르는 메시지(Budgets 등)는 그대로 보낸다
 main.handler(sns("plain text"), None)
 main.handler(sns('["json", "but not a known shape"]'), None)
 assert sent[-2:] == ["plain text", '["json", "but not a known shape"]'], sent[-2:]

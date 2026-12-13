@@ -4,14 +4,16 @@
 
 옮기는 방법은 Multi-AZ 를 잠깐 켜서 대기 인스턴스를 목표 AZ 에 만들고, 장애 조치로 그쪽을 주 인스턴스로 바꾼 뒤 Multi-AZ 를 다시 끄는 것이다. 엔드포인트 주소와 데이터, 비밀번호가 그대로라 앱 설정을 바꿀 일이 없다.
 
-아직 쓴 적은 없다. 2026-12-11 에 ops 를 2c 로 옮기는 것은 Multi-AZ 검토와 함께 추후 정하기로 했다. 그때 `maemusae-ops` 를 2a 에서 2c 로 옮기는 순서다.
+2026-12-14 새벽에 이 순서로 `maemusae-ops` 를 2a 에서 2c 로 옮겼다. 스냅숏 3분, Multi-AZ 켜기 12분(대기 AZ 가 표시될 때까지), 장애 조치 30초, 끄기 5분이 걸렸다.
 
 ## 먼저 알아 둘 것
 
 - **장애 조치 때 1~2분 접속이 끊긴다.** 쓰는 앱이 없는 시간(클러스터를 내린 뒤나 올리기 전)에 한다.
+- **옮기는 동안 Terraform PR 을 merge 하지 않는다.** apply 가 Multi-AZ 를 다시 끄려 하고, AZ 가 바뀐 뒤에는 인스턴스를 새로 만들려다 삭제 방지에 막혀 실패한다. 5단계를 merge 할 때까지 기다린다.
 - **비용은 몇 시간 치 Multi-AZ 요금이다.** db.t4g.micro Multi-AZ 는 서울에서 시간당 약 $0.051 이다. 전환에 30분에서 1시간이 걸린다.
 - **DB 서브넷 그룹에 목표 AZ 서브넷이 있어야 한다.** 지금 그룹은 2a, 2c 라 대기 인스턴스는 2c 에 생긴다.
 - **정지된 RDS 는 바꿀 수 없다.** 먼저 켠다.
+- **정리 작업이 중간에 DB 를 끌 수 있다.** 코어타임 밖에서는 `eks.yml` 의 sweep 이 켜진 RDS 를 끈다. 단계 사이에 `stopped` 가 보이면 다시 켜고 같은 단계부터 이어 간다. 데이터와 전환 상태는 남는다.
 - 아래 명령의 `DB` 와 목표 AZ 만 바꾸면 service 도 같은 순서로 옮길 수 있다.
 
 ## 1. 켜고 스냅숏 (10분)
@@ -33,12 +35,13 @@ aws rds modify-db-instance --db-instance-identifier "$DB" --multi-az --apply-imm
 sleep 60
 aws rds wait db-instance-available --db-instance-identifier "$DB"
 
+# 대기 인스턴스 AZ 는 전환이 끝난 뒤에도 몇 분 동안 None 으로 나온다. 값이 나올 때까지 다시 조회한다
 aws rds describe-db-instances --db-instance-identifier "$DB" \
   --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone,MultiAZ]' --output text
 # 기대: ap-northeast-2a  ap-northeast-2c  True
 ```
 
-대기 인스턴스 AZ(두 번째 값)가 `$TARGET_AZ` 가 아니면 멈추고 4단계로 Multi-AZ 를 끈다.
+대기 인스턴스 AZ(두 번째 값)가 다른 AZ 로 나오면 멈추고 4단계로 Multi-AZ 를 끈다.
 
 ## 3. 장애 조치로 주 인스턴스를 바꾸기 (5분)
 
@@ -50,6 +53,8 @@ aws rds wait db-instance-available --db-instance-identifier "$DB"
 aws rds describe-db-instances --db-instance-identifier "$DB" \
   --query 'DBInstances[0].[AvailabilityZone,SecondaryAvailabilityZone]' --output text
 # 기대: ap-northeast-2c  ap-northeast-2a
+# 이 값은 10분 가까이 옛 AZ 로 나온다. 실제 위치는 엔드포인트 IP 로 바로 안다(2a 는 10.50.100.x, 2c 는 10.50.101.x)
+dig +short "$(aws rds describe-db-instances --db-instance-identifier "$DB" --query 'DBInstances[0].Endpoint.Address' --output text)"
 ```
 
 ## 4. Multi-AZ 끄기 (10~20분)
