@@ -116,7 +116,7 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 | `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app` |
 | `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
 
-**아직 나뉘지 않았습니다.** 지금 `SecretStore` 는 모두 컨트롤러의 역할을 그대로 쓰고, 그 역할은 모든 비밀을 읽습니다. `SecretStore` 의 `provider.aws.role` 에 위 역할을 적고 모든 비밀이 `SecretSynced` 인지 본 뒤, 컨트롤러 역할에서 비밀 읽기를 뺍니다. 그때부터 나뉩니다.
+모든 `SecretStore` 는 `provider.aws.role` 에 자기 서비스의 역할을 적습니다. **아직 강제되지는 않습니다.** 컨트롤러 역할도 모든 비밀을 읽을 수 있어서, `role` 을 빼먹은 `SecretStore` 는 다른 서비스의 비밀까지 읽습니다. 클러스터에서 모든 비밀이 `SecretSynced` 인지 본 뒤 컨트롤러 역할에서 비밀 읽기를 뺍니다.
 
 ## 보안 스캔 업로드
 
