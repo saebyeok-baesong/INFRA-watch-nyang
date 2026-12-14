@@ -2,19 +2,22 @@ import json
 import pathlib
 import sys
 import types
+from datetime import datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True
 
-# describe_events 가 돌려줄 최근 이벤트. None 이면 호출이 실패한 것처럼 한다
+# RDS 에 남은 기록. (몇 분 전, 종류, 문구), 오래된 것부터. None 이면 호출이 실패한 것처럼 한다
 recent = []
 
 
 class FakeRds:
     def describe_events(self, **kw):
-        assert kw["SourceType"] == "db-instance" and kw["Duration"] == 30, kw
+        assert kw["SourceType"] == "db-instance" and kw["SourceIdentifier"] == "maemusae-ops", kw
         if recent is None:
             raise RuntimeError("AccessDenied")
-        return {"Events": [{"Message": m} for m in recent]}
+        now = datetime.now(timezone.utc)
+        return {"Events": [{"Date": now - timedelta(minutes=ago), "Message": text} for ago, kind, text in recent
+                           if ago <= kw["Duration"] and kind in kw.get("EventCategories", [kind])]}
 
 
 sys.modules["boto3"] = types.SimpleNamespace(client=lambda name: FakeRds() if name == "rds" else None)
@@ -53,18 +56,28 @@ for eid, text in [("RDS-EVENT-0087", "DB instance stopped"), ("RDS-EVENT-0088", 
     main.handler(sns(rds(eid, text)), None)
 assert sent == [], sent
 
-# 2. 방금 켠 DB 의 재시작, 복구 이벤트는 보내지 않는다 (2026-12-14 01:57 에 온 묶음)
-recent = ["Recovery of the DB instance has started.", "DB instance started"]
-for eid, text in [("RDS-EVENT-0020", "Recovery of the DB instance has started."),
-                  ("RDS-EVENT-0021", "Recovery of the DB instance is complete."),
-                  ("RDS-EVENT-0006", "DB instance restarted")]:
-    main.handler(sns(rds(eid, text)), None)
+STOPPED, STARTED = ("notification", "DB instance stopped"), ("notification", "DB instance started")
+BOOT = [("RDS-EVENT-0020", "Recovery of the DB instance has started."), ("RDS-EVENT-0021", "Recovery of the DB instance is complete."),
+        ("RDS-EVENT-0006", "DB instance restarted")]
+DAY = 24 * 60
+
+# 2. 꺼 둔 DB 를 켤 때의 복구, 재시작은 보내지 않는다. RDS 는 "started" 를 맨 마지막에 남긴다 (2026-12-14 14:31 에 온 묶음)
+for stopped_ago in (60, 3 * DAY, 7 * DAY):
+    recent = [(stopped_ago + 300, *STARTED), (stopped_ago, *STOPPED), (1, "recovery", BOOT[0][1])]
+    for eid, text in BOOT:
+        main.handler(sns(rds(eid, text)), None)
+    assert sent == [], (stopped_ago, sent)
+
+# 2-1. "started" 가 재시작 2초 뒤에 남은 날도 있다. 알림이 늦게 와서 "started" 가 먼저 보여도 보내지 않는다
+recent = [(DAY, *STOPPED), (0.1, *STARTED)]
+main.handler(sns(rds(*BOOT[2])), None)
 assert sent == [], sent
 
-# 3. 켜져 있던 DB 가 스스로 재시작하면 보낸다. "has started" 는 시작 이벤트로 치지 않는다
-recent = ["Recovery of the DB instance has started."]
-main.handler(sns(rds("RDS-EVENT-0006", "DB instance restarted")), None)
-assert sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0006\nDB instance restarted"), sent[-1]
+# 3. 켜져 있던 DB 가 스스로 재시작하면 보낸다
+recent = [(DAY, *STOPPED), (40, *STARTED), (1, "recovery", BOOT[0][1])]
+for eid, text in BOOT:
+    main.handler(sns(rds(eid, text)), None)
+assert len(sent) == 3 and sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0006\nDB instance restarted"), sent
 assert "dbinstance:id=maemusae-ops" in sent[-1], "rds message keeps the console link"
 
 # 4. 최근 이벤트를 읽지 못하면 놓치지 않게 보낸다
@@ -72,6 +85,8 @@ recent = None
 main.handler(sns(rds("RDS-EVENT-0020", "Recovery of the DB instance has started.")), None)
 assert "RDS-EVENT-0020" in sent[-1], sent[-1]
 recent = []
+main.handler(sns(rds("RDS-EVENT-0021", "Recovery of the DB instance is complete.")), None)
+assert "RDS-EVENT-0021" in sent[-1], sent[-1]
 
 # 5. 목록에 없는 RDS 이벤트(장애, 저장 공간 부족 등)는 그대로 보낸다
 main.handler(sns(rds("RDS-EVENT-0031", "DB instance put into incompatible-parameters state")), None)
