@@ -7,6 +7,7 @@ spec:
     aws:
       service: SecretsManager
       region: ap-northeast-2
+      role: arn:aws:iam::646170419715:role/maemusae-secrets-platform
 ---
 # maemusae/argocd 는 비밀번호 문자열 그대로. Helm 이 만든 argocd-secret 에 bcrypt 해시만 덮어쓴다(Merge)
 # bcrypt 는 할 때마다 해시가 달라서 처음 한 번만 동기화한다. 값을 바꾸면 force-sync 주석을 단다(README "접속")

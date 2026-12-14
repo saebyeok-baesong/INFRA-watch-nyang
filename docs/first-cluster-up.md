@@ -98,7 +98,7 @@ kubectl -n argocd get applications
 
 ```sh
 kubectl -n watchnyang get pods
-kubectl -n watchnyang get externalsecrets        # 모두 SecretSynced
+kubectl get externalsecrets -A                   # 모두 SecretSynced
 kubectl -n watchnyang logs deploy/ops-approvals --tail=20
 kubectl -n watchnyang exec deploy/ops-api -- python -c \
   "import urllib.request as u; print(u.urlopen('http://localhost:8000/readyz').read().decode())"
