@@ -1,11 +1,11 @@
 ---
 name: verify-watchnyang
-description: WatchNyang AWS 환경(EKS, Argo CD, https://watchnyang.click)이 실제로 동작하는지 확인하고 증거를 남긴다. 배포나 인프라 변경 뒤, 접속이 안 될 때, Argo CD, Grafana, 지표 화면을 열어야 할 때 쓴다.
+description: WatchNyang AWS 환경(EKS, Argo CD, https://maemusae.watchnyang.click)이 실제로 동작하는지 확인하고 증거를 남긴다. 배포나 인프라 변경 뒤, 접속이 안 될 때, Argo CD, Grafana, 지표 화면을 열어야 할 때 쓴다.
 ---
 
 # WatchNyang 확인
 
-사용자가 쓰는 화면은 `https://watchnyang.click` 이다. 배포는 Argo CD 가 `gitops/` 를 읽어서 한다. 지금까지 된 일과 남은 일은 [STATUS.md](STATUS.md), 기능별 확인 방법은 [features/README.md](features/README.md) 에 있다.
+사용자가 쓰는 화면은 `https://maemusae.watchnyang.click` 이다. 배포는 Argo CD 가 `gitops/` 를 읽어서 한다. 지금까지 된 일과 남은 일은 [STATUS.md](STATUS.md), 기능별 확인 방법은 [features/README.md](features/README.md) 에 있다.
 
 모든 명령은 INFRA 레포 루트에서 실행한다. AWS 프로필은 기본이 `watchnyang` 이고 `AWS_PROFILE` 로 바꾼다. `aws`, `kubectl`, `curl` 이 필요하다. 스크립트는 임시 kubeconfig 를 써서 `~/.kube/config` 를 건드리지 않는다.
 

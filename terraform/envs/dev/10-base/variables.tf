@@ -263,7 +263,7 @@ variable "eks_sweep_repository" {
 }
 
 variable "coretime_probe" {
-  description = "코어타임에 클러스터 밖에서 서비스 주소를 여는 점검. paths 는 ses_domain 뒤에 붙는다. 창은 eks.sh 의 UP_AT(13:40)+올리기와 앱 배포(약 20분) 뒤부터 CORE_END(17:30) 전까지(KST, 평일)"
+  description = "코어타임에 클러스터 밖에서 서비스 주소를 여는 점검. paths 는 매무새 주소 뒤에 붙는다. 창은 eks.sh 의 UP_AT(13:40)+올리기와 앱 배포(약 20분) 뒤부터 CORE_END(17:30) 전까지(KST, 평일)"
   type = object({
     paths        = list(string)
     window_start = string

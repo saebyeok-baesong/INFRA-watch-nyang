@@ -332,7 +332,7 @@ data:
               "metricName": "Healthy",
               "dimensions": {
                 "Site": [
-                  "watchnyang.click"
+                  "maemusae.watchnyang.click"
                 ]
               },
               "statistic": "Minimum",
@@ -343,7 +343,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "watchnyang.click"
+              "label": "maemusae.watchnyang.click"
             }
           ]
         }

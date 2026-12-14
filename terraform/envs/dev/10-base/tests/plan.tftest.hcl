@@ -357,7 +357,7 @@ run "with_domain" {
   }
 
   assert {
-    condition     = jsondecode(aws_lambda_function.coretime_probe[0].environment[0].variables.URLS) == ["https://example.com/", "https://example.com/api/auth/terms"]
+    condition     = jsondecode(aws_lambda_function.coretime_probe[0].environment[0].variables.URLS) == ["https://maemusae.example.com/", "https://maemusae.example.com/api/auth/terms"]
     error_message = "코어타임 점검은 web(/)과 api+DB(/api/auth/terms)를 연다"
   }
 

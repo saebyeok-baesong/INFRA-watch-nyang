@@ -3,7 +3,8 @@ set -euo pipefail
 
 export AWS_PROFILE="${AWS_PROFILE:-watchnyang}" AWS_REGION="${AWS_REGION:-ap-northeast-2}" AWS_PAGER=""
 CLUSTER=maemusae
-DOMAIN=watchnyang.click
+ZONE=watchnyang.click
+DOMAIN="maemusae.$ZONE"
 OUT="${EVIDENCE_DIR:-$HOME/watchnyang-evidence/$(date +%Y%m%d-%H%M%S)}"
 KUBECONFIG="$(mktemp)"
 export KUBECONFIG
@@ -22,7 +23,7 @@ ready() { kubectl -n "$1" get deploy "$2" -o jsonpath='{.status.readyReplicas}' 
 app() { kubectl -n argocd get application "$1" -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null || true; }
 owner_txt() {
   local zone
-  zone="$(aws route53 list-hosted-zones-by-name --dns-name "$DOMAIN" --query 'HostedZones[0].Id' --output text)"
+  zone="$(aws route53 list-hosted-zones-by-name --dns-name "$ZONE" --query 'HostedZones[0].Id' --output text)"
   aws route53 list-resource-record-sets --hosted-zone-id "$zone" \
     --query "length(ResourceRecordSets[?Type=='TXT' && contains(join('', ResourceRecords[].Value), 'external-dns/owner=$CLUSTER')])" --output text
 }

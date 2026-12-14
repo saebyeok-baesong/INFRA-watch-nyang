@@ -1,6 +1,6 @@
 # 공개 주소
 
-사용자가 `https://watchnyang.click` 에 접속해 로그인하고 문서를 올린다.
+사용자가 `https://maemusae.watchnyang.click` 에 접속해 로그인하고 문서를 올린다.
 
 ## Sub-features
 
@@ -10,8 +10,9 @@
 
 ## How to get to it (user POV)
 
-- 브라우저에서 `https://watchnyang.click`
-- `http://watchnyang.click` 은 https 로 이동한다.
+- 브라우저에서 `https://maemusae.watchnyang.click`
+- `http://maemusae.watchnyang.click` 은 https 로 이동한다.
+- `https://watchnyang.click` 은 매무새로 임시 이동(302)한다.
 
 ## Driving it with verify.sh
 
