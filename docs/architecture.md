@@ -93,7 +93,7 @@ terraform/
 | 키 | namespace/서비스 계정 | 권한 |
 | --- | --- | --- |
 | `aws-load-balancer-controller` | `kube-system/aws-load-balancer-controller` | 업스트림 v3.6.3 정책 그대로 |
-| `external-secrets` | `external-secrets/external-secrets` | `maemusae/*`, `watchnyang/*`, `services/maemusae/*` 비밀과 RDS 마스터 비밀 읽기, 서비스별 비밀 읽기 역할로 바꿔 쓰기(아래 "서비스별 비밀 읽기 역할") |
+| `external-secrets` | `external-secrets/external-secrets` | 서비스별 비밀 읽기 역할로 바꿔 쓰기만. 비밀을 직접 읽지는 못한다(아래 "서비스별 비밀 읽기 역할") |
 | `loki` | `monitoring/loki` | private 버킷 `loki/` 읽기, 쓰기, 삭제 |
 | `grafana` | `monitoring/kube-prometheus-stack-grafana` | CloudWatch 지표와 알람 읽기(RDS, 클러스터 밖 점검 차트) |
 | `api` | `maemusae/api` | public 버킷 전체와 private 버킷 `mms/` 읽기, 쓰기, 삭제 |
@@ -116,7 +116,7 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 | `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app` |
 | `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
 
-모든 `SecretStore` 는 `provider.aws.role` 에 자기 서비스의 역할을 적습니다. **아직 강제되지는 않습니다.** 컨트롤러 역할도 모든 비밀을 읽을 수 있어서, `role` 을 빼먹은 `SecretStore` 는 다른 서비스의 비밀까지 읽습니다. 클러스터에서 모든 비밀이 `SecretSynced` 인지 본 뒤 컨트롤러 역할에서 비밀 읽기를 뺍니다.
+모든 `SecretStore` 는 `provider.aws.role` 에 자기 서비스의 역할을 적습니다. 컨트롤러 역할은 비밀을 직접 읽지 못하므로, `role` 을 빼먹은 `SecretStore` 는 아무 비밀도 가져오지 못합니다.
 
 ## 보안 스캔 업로드
 
@@ -154,7 +154,7 @@ ECR push 역할에 이 권한을 더하지 않고 역할을 따로 둔 이유는
 
 ## 설계 이유
 
-**Pod Identity 역할은 10-base 에, 연결은 20-eks 에 있습니다.** 역할은 IAM 이라 클러스터와 상관없이 무료로 남겨 둘 수 있습니다. 매일 다시 만들지 않으니 ARN 이 그대로이고, 보안팀이 리뷰한 정책과 CloudTrail 기록이 이어집니다. External Secrets 정책은 10-base 의 RDS 마스터 비밀 ARN 을 써서 같은 층에 있는 편이 단순합니다. 연결은 클러스터가 있어야 만들 수 있어서 20-eks 에 둡니다.
+**Pod Identity 역할은 10-base 에, 연결은 20-eks 에 있습니다.** 역할은 IAM 이라 클러스터와 상관없이 무료로 남겨 둘 수 있습니다. 매일 다시 만들지 않으니 ARN 이 그대로이고, 보안팀이 리뷰한 정책과 CloudTrail 기록이 이어집니다. 비밀 읽기 역할의 정책은 10-base 의 RDS 마스터 비밀 ARN 을 써서 같은 층에 있는 편이 단순합니다. 연결은 클러스터가 있어야 만들 수 있어서 20-eks 에 둡니다.
 
 **노드 보안 그룹은 10-base 에 있습니다.** RDS 보안 그룹이 노드그룹 역할 그룹 ID 를 참조하는데, 클러스터와 함께 만들면 ID 가 매일 바뀝니다. 이 그룹이 자원 정리 문서 §2.3 의 EKS node SG 입니다. 노드 간 통신(자기 참조)과 NLB 가 있는 퍼블릭 서브넷 2a 의 헬스체크를 받습니다. 퍼블릭 2c 는 열지 않습니다. 20-eks 는 시작 템플릿에 이 그룹과 EKS 클러스터 보안 그룹을 함께 넣습니다. 시작 템플릿에 보안 그룹을 지정하면 EKS 가 클러스터 보안 그룹을 붙이지 않아서입니다. VPC CNI 기본 설정에서 Pod 는 노드 ENI 의 보안 그룹을 쓰므로, 노드의 Pod 가 RDS 5432 에 닿습니다. RDS 는 노드 보안 그룹이 아니라 노드그룹 역할 그룹(`<이름>-eks-node-app`, `<이름>-eks-node-ops`)에서 오는 연결만 받습니다. RDS 마다 보안 그룹이 따로라 service 는 app 노드, ops 는 ops 노드에서만 닿습니다. 서비스 쪽(app 노드의 api)이 뚫려도 ops DB(장애 이력, 보안 점검 결과, LiteLLM 키와 예산)로 가는 네트워크 경로가 없습니다. 그래서 DB 를 쓰는 Pod 는 그 DB 의 노드그룹에 `nodeSelector` 로 고정합니다. 노드 보안 그룹에는 `kubernetes.io/cluster/<이름>` 태그를 달지 않습니다. LB Controller 는 그 태그가 붙은 그룹 하나에 NLB 규칙을 넣는데, 그 자리는 EKS 클러스터 보안 그룹입니다.
 
