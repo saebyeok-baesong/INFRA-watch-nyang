@@ -349,7 +349,7 @@ run "with_domain" {
   }
 
   assert {
-    condition     = [for c in aws_acm_certificate.this : c.domain_name] == ["example.com", "ops.example.com"] && length(aws_acm_certificate_validation.this) == 2
+    condition     = [for c in aws_acm_certificate.this : c.domain_name] == ["example.com", "maemusae.example.com"] && length(aws_acm_certificate_validation.this) == 2
     error_message = "매무새와 와치냥 도메인마다 인증서를 따로 만든다"
   }
 
