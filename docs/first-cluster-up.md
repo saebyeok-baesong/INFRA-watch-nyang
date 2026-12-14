@@ -107,7 +107,7 @@ kubectl -n watchnyang exec deploy/ops-api -- python -c \
 - [ ] 매무새 `api` 는 허용한 곳에서만 닿습니다. 첫 줄은 200 이고, 둘째 줄은 시간 초과로 실패해야 합니다.
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://watchnyang.click/
+curl -s -o /dev/null -w '%{http_code}\n' https://maemusae.watchnyang.click/
 kubectl -n watchnyang exec deploy/ops-api -- python -c \
   "import urllib.request as u; u.urlopen('http://api.maemusae.svc:8000/health', timeout=5)"
 ```
