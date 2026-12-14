@@ -104,6 +104,14 @@ kubectl -n watchnyang exec deploy/ops-api -- python -c \
   "import urllib.request as u; print(u.urlopen('http://localhost:8000/readyz').read().decode())"
 ```
 
+- [ ] 매무새 `api` 는 허용한 곳에서만 닿습니다. 첫 줄은 200 이고, 둘째 줄은 시간 초과로 실패해야 합니다.
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://watchnyang.click/
+kubectl -n watchnyang exec deploy/ops-api -- python -c \
+  "import urllib.request as u; u.urlopen('http://api.maemusae.svc:8000/health', timeout=5)"
+```
+
 - [ ] 매무새 LiteLLM 이 떴고 가상 키가 등록됐습니다. 로그에 `"key_alias": "maemusae", "status": 200` 이 나옵니다.
 
 ```sh
