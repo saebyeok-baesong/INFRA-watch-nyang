@@ -32,6 +32,13 @@ spec:
           prometheusSpec:
             # Alloy 가 api 지표, kube-state-metrics, api-ready 탐침을 remote write 로 보낸다(SPEC adr 0002)
             enableRemoteWriteReceiver: true
+            # Alloy 가 보낸 지표에는 cluster 가 붙어 있다. 직접 긁는 지표에도 같은 값을 붙인다.
+            # 다르면 기본 규칙이 두 지표의 짝을 찾지 못한다. KubeletDown 은 정상인데도 울린다
+            scrapeClasses:
+              - name: cluster-label
+                default: true
+                relabelings:
+                  - { action: replace, targetLabel: cluster, replacement: maemusae }
             retention: 7d
             # 볼륨 20GiB 중 WAL 과 압축 여유를 남긴다
             retentionSize: 15GB
