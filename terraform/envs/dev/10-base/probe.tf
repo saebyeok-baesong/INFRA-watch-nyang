@@ -55,11 +55,11 @@ resource "aws_lambda_function" "coretime_probe" {
 
   environment {
     variables = {
-      URLS             = jsonencode([for p in var.coretime_probe.paths : "https://${var.ses_domain}${p}"])
+      URLS             = jsonencode([for p in var.coretime_probe.paths : "https://${local.service_domain}${p}"])
       WINDOW_START     = var.coretime_probe.window_start
       WINDOW_END       = var.coretime_probe.window_end
       METRIC_NAMESPACE = local.probe_namespace
-      SITE             = var.ses_domain
+      SITE             = local.service_domain
     }
   }
 
@@ -125,10 +125,10 @@ resource "aws_cloudwatch_metric_alarm" "coretime_probe" {
   count = local.probe_enabled ? 1 : 0
 
   alarm_name          = local.probe_name
-  alarm_description   = "코어타임에 https://${var.ses_domain} 이 밖에서 열리지 않는다. 클러스터 전체가 멈췄으면 와치냥도 알리지 못한다. eks.sh 실행 기록, NLB 대상, Traefik, Argo CD 를 확인한다. 함수 로그: /aws/lambda/${local.probe_name}"
+  alarm_description   = "코어타임에 https://${local.service_domain} 이 밖에서 열리지 않는다. 클러스터 전체가 멈췄으면 와치냥도 알리지 못한다. eks.sh 실행 기록, NLB 대상, Traefik, Argo CD 를 확인한다. 함수 로그: /aws/lambda/${local.probe_name}"
   namespace           = local.probe_namespace
   metric_name         = "Healthy"
-  dimensions          = { Site = var.ses_domain }
+  dimensions          = { Site = local.service_domain }
   statistic           = "Minimum"
   period              = 300
   evaluation_periods  = 2
