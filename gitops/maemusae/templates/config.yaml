@@ -9,9 +9,9 @@ data:
   APP_ENV: dev
   LOG_FORMAT: json
   COOKIE_SECURE: "true"
-  CORS_ORIGINS: https://watchnyang.click
-  FRONTEND_BASE_URL: https://watchnyang.click
-  SOCIAL_REDIRECT_BASE_URL: https://watchnyang.click/api/auth
+  CORS_ORIGINS: https://maemusae.watchnyang.click
+  FRONTEND_BASE_URL: https://maemusae.watchnyang.click
+  SOCIAL_REDIRECT_BASE_URL: https://maemusae.watchnyang.click/api/auth
   API_DOCS_ENABLED: "false"
   MAIL_BACKEND: smtp
   MAIL_FROM: 매무새 <no-reply@watchnyang.click>
