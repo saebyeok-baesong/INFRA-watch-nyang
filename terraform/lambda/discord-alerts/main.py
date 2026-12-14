@@ -11,10 +11,13 @@ import boto3
 # 버리는 RDS 이벤트. eks.sh 가 평일마다 RDS 를 끄고 켤 때와 RDS 가 혼자 켜졌다가 sweep 이 다시 끌 때 나는 것이다
 #  0087 정지, 0088 시작, 0154 7일 정지 한도를 넘겨 스스로 시작(30분 안에 sweep 이 다시 끈다)
 SKIP_EVENT_IDS = frozenset({"RDS-EVENT-0087", "RDS-EVENT-0088", "RDS-EVENT-0154"})
-# 켤 때마다 따라 나오는 재시작, 복구 이벤트. 방금 켠 DB 면 버리고, 켜져 있던 DB 가 스스로 재시작했으면(엔진 장애) 알린다
+# 켤 때마다 따라 나오는 재시작, 복구 이벤트. 꺼 둔 DB 를 켜는 중이면 버리고, 켜져 있던 DB 가 스스로 재시작했으면(엔진 장애) 알린다
 #  0006 재시작, 0020 복구 시작, 0021 복구 완료
 BOOT_EVENT_IDS = frozenset({"RDS-EVENT-0006", "RDS-EVENT-0020", "RDS-EVENT-0021"})
-BOOT_WINDOW_MINUTES = 30
+# 켜지는 중에는 마지막 전원 기록이 아직 stopped 다. started 는 재시작 2~70초 뒤에 남는다. 알림이 늦게 올 때를 위해 잠깐 더 본다
+BOOT_GRACE = timedelta(minutes=5)
+# 정지는 최대 7일이라 14일이면 마지막 정지 기록이 들어 있다. RDS 가 이벤트를 보관하는 기간도 14일이다
+POWER_LOG_MINUTES = 14 * 24 * 60
 
 KST = timezone(timedelta(hours=9))
 
@@ -29,17 +32,20 @@ def webhook_url():
     return _webhook_url
 
 
-def recently_started(db_id):
-    """BOOT_WINDOW_MINUTES 안에 이 DB 가 시작됐으면 True. 확인하지 못하면 False 를 돌려 알림을 보낸다."""
+def booting(db_id):
+    """꺼 둔 DB 를 켜는 중이거나 방금 켰으면 True. 확인하지 못하면 False 를 돌려 알림을 보낸다."""
     try:
         events = boto3.client("rds").describe_events(
-            SourceType="db-instance", SourceIdentifier=db_id, Duration=BOOT_WINDOW_MINUTES
+            SourceType="db-instance", SourceIdentifier=db_id, EventCategories=["notification"], Duration=POWER_LOG_MINUTES
         )["Events"]
     except Exception as e:  # noqa: BLE001 권한, 네트워크 오류여도 알림은 보낸다
         print(f"describe_events {db_id}: {e}")
         return False
-    # "Recovery ... has started" 도 started 를 담고 있어 시작 이벤트의 문구만 본다
-    return any(re.match(r"DB instance (started|is being started)", e.get("Message", "")) for e in events)
+    power = [e for e in events if e["Message"] in ("DB instance stopped", "DB instance started")]
+    if not power:
+        return False
+    last = max(power, key=lambda e: e["Date"])
+    return last["Message"] == "DB instance stopped" or datetime.now(timezone.utc) - last["Date"] < BOOT_GRACE
 
 
 def rds_event(m):
@@ -47,7 +53,7 @@ def rds_event(m):
     event_id = m["Event ID"].rsplit("#", 1)[-1]
     if event_id in SKIP_EVENT_IDS:
         return None
-    if event_id in BOOT_EVENT_IDS and recently_started(m["Source ID"]):
+    if event_id in BOOT_EVENT_IDS and booting(m["Source ID"]):
         return None
     return f"🚨 **RDS {m['Source ID']}** {event_id}\n{m['Event Message']}\n{m['Identifier Link']}"
 
