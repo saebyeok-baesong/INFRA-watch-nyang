@@ -11,11 +11,6 @@ locals {
     ops_dbuser_arn     = "arn:aws:rds-db:${var.region}:${var.aws_account_id}:dbuser:${module.rds["ops"].resource_id}"
     service_dbuser_arn = "arn:aws:rds-db:${var.region}:${var.aws_account_id}:dbuser:${module.rds["service"].resource_id}"
     secret_reader_arns = [for k in keys(local.service_secrets) : "arn:aws:iam::${var.aws_account_id}:role/${var.name}-secrets-${k}"]
-    secret_arns = concat(
-      ["arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${var.name}/*"],
-      [for n in ["watchnyang", "services/maemusae"] : "arn:aws:secretsmanager:${var.region}:${var.aws_account_id}:secret:${n}/*"],
-      [for db in module.rds : db.master_secret_arn],
-    )
   }
 }
 

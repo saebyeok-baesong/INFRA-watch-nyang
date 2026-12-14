@@ -266,8 +266,11 @@ run "private_prefixes" {
   }
 
   assert {
-    condition     = jsondecode(module.pod_identity.policies["external-secrets"]).Statement[1].Resource == [for r in aws_iam_role.secret_reader : "arn:aws:iam::123456789012:role/${r.name}"]
-    error_message = "External Secrets 는 서비스별 비밀 읽기 역할로만 바꿔 쓸 수 있다"
+    condition = (
+      !strcontains(module.pod_identity.policies["external-secrets"], "secretsmanager:") &&
+      flatten([for st in jsondecode(module.pod_identity.policies["external-secrets"]).Statement : st.Resource]) == [for r in aws_iam_role.secret_reader : "arn:aws:iam::123456789012:role/${r.name}"]
+    )
+    error_message = "External Secrets 는 비밀을 직접 읽지 못하고, 서비스별 비밀 읽기 역할로만 바꿔 쓸 수 있다"
   }
 
   # 정책 파일이 아니라 역할에 붙는 정책을 본다. 프로그램이 다른 계정으로 접속할 수 있게 되면 여기서 걸린다
