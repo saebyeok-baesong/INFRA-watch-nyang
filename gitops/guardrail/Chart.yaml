@@ -1,0 +1,4 @@
+# 가드레일(LiteLLM 앞 검사). 와치냥과 매무새가 같은 차트를 쓰고 네임스페이스와 노드만 다르다
+apiVersion: v2
+name: guardrail
+version: 0.1.0
