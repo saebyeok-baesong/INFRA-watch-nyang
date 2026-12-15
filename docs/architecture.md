@@ -335,7 +335,7 @@ done
 | `SecurityIncidentOpen` | `security_incidents_open{severity=~"P1\|P2"}` > 0. 사건 등급은 `incident_severity` 라벨 | Discord |
 | `SecurityLoginFailureSurge` | `ingest_events_total{event_name="auth.login_failed"}` 5분 증가 > 50 | Discord |
 
-통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 두 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 Discord 경보 채널로 보냅니다(보안 채널 웹훅은 아직 없음). 매무새가 전송 코드를 배포하기 전에는 예외와 5xx 경보가 울리지 않고, 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
+통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 두 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 매무새가 전송 코드를 배포하기 전에는 예외와 5xx 경보가 울리지 않고, 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
 
 아직 없는 것은 다음과 같습니다.
 
