@@ -112,8 +112,8 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 
 | 역할 | 읽는 비밀 |
 | --- | --- |
-| `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀 |
-| `maemusae-secrets-watchnyang` | `watchnyang/*` 5개, `maemusae/discord`, `maemusae/github-rollback-app` |
+| `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀, `watchnyang/maemusae-ingest-token` |
+| `maemusae-secrets-watchnyang` | `watchnyang/*` 6개, `maemusae/discord`, `maemusae/github-rollback-app` |
 | `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
 
 모든 `SecretStore` 는 `provider.aws.role` 에 자기 서비스의 역할을 적습니다. 컨트롤러 역할은 비밀을 직접 읽지 못하므로, `role` 을 빼먹은 `SecretStore` 는 아무 비밀도 가져오지 못합니다.
@@ -314,17 +314,28 @@ done
 | 리소스 | 하는 일 |
 | --- | --- |
 | `ops-migrate` Job | sync 마다 먼저 돌며 테이블과 테이블 권한을 만든다 |
-| `ops-api` Deployment 1개, Service | 통합 API. ClusterIP 이고 밖으로 열지 않는다. monitoring, worker, 승인 봇만 부를 수 있다 |
+| `ops-api` Deployment 1개, Service | 통합 API. ClusterIP 이고 밖으로 열지 않는다. monitoring, worker, 승인 봇, kube-bench, 매무새 api 만 부를 수 있다 |
 | `ops-worker` Deployment 2개 | 장애 분석, 일일 보고, 스캔 결과 수집, 빠진 이벤트 되살리기 |
 | `ops-approvals` Deployment 1개 | Discord 승인 봇 |
 | `redis` StatefulSet 1개 | 큐와 캐시. Pod 가 지워지면 비워진다 |
 
 처음 켜는 순서입니다. 앞의 것이 없으면 뒤의 것이 뜨지 않습니다. 노트북에서 따라 할 점검표는 [first-cluster-up.md](first-cluster-up.md)에 있습니다.
 
-1. 10-base 를 apply 해 아래 비밀 두 개를 만들고 값을 넣는다. `watchnyang/alertmanager-token` 값이 비어 있으면 Alertmanager 도 뜨지 않아 모든 경보가 멈춘다. 그래서 값을 넣은 뒤에 `gitops/ops` 를 병합한다.
+1. 10-base 를 apply 해 아래 비밀 세 개를 만들고 값을 넣는다. `watchnyang/alertmanager-token` 값이 비어 있으면 Alertmanager 도 뜨지 않아 모든 경보가 멈춘다. `watchnyang/maemusae-ingest-token` 값이 비어 있으면 통합 API 와 매무새 api 의 비밀 동기화가 멈춘다. 그래서 값을 넣은 뒤에 `gitops/ops` 를 병합한다.
 2. 클러스터를 켜고 위 "ops DB 역할 만들기"를 한 번 실행한다. 그 전에는 `ops-migrate` 가 실패하고 나머지 OPS 는 뜨지 않는다. 실행한 뒤 Argo CD 에서 ops 앱을 다시 sync 한다.
 
 와치냥 자신의 경보(`OpsApiDown`, `OpsRedisDown`, `OpsLokiSweepStale`, `OpsEventRejected`, `OpsDeadLetters`)는 OPS 를 거치지 않고 Alertmanager 가 Discord 로 보냅니다. 규칙은 `gitops/monitoring/alert-rules.yaml` 에 있습니다.
+
+매무새 api 는 이벤트(처리하지 못한 예외, 보안 이벤트)와 1분 요청 요약을 `OPS_INGEST_URL`(`http://ops-api.watchnyang.svc.cluster.local:8000`)로 직접 보냅니다. 통합 API 가 저장하면서 지표를 올리고, Prometheus 규칙이 그 지표로 경보를 냅니다. Loki 는 원본 로그 저장과 조회에만 쓰고 경보 규칙(ruler)은 쓰지 않습니다.
+
+| 경보 | 지표(`job="ops-api"`) | 받는 곳 |
+| --- | --- | --- |
+| `MaemusaeUnhandledException` | `ingest_events_total{event_name="app.exception.unhandled"}` 5분 증가 > 0 | OPS, Discord |
+| `MaemusaeHighErrorRate` | `service_http_server_errors_total` / `service_http_requests_total` 5분 > 5%, 2분 지속 | OPS, Discord |
+| `SecurityIncidentOpen` | `security_incidents_open{severity=~"P1\|P2"}` > 0. 사건 등급은 `incident_severity` 라벨 | Discord |
+| `SecurityLoginFailureSurge` | `ingest_events_total{event_name="auth.login_failed"}` 5분 증가 > 50 | Discord |
+
+통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 두 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 Discord 경보 채널로 보냅니다(보안 채널 웹훅은 아직 없음). 매무새가 전송 코드를 배포하기 전에는 예외와 5xx 경보가 울리지 않고, 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
 
 아직 없는 것은 다음과 같습니다.
 
@@ -336,6 +347,7 @@ OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토�
 | --- | --- | --- |
 | `watchnyang/ops` | `{"WORKER_TOKEN", "APPROVALS_TOKEN", "SECURITY_REPORT_TOKEN", "ACTOR_HMAC_KEY"}` JSON | 통합 API 가 앞의 셋을, worker 와 승인 봇은 자기 토큰만 받는다. `ACTOR_HMAC_KEY` 는 승인 봇만 받는다 |
 | `watchnyang/alertmanager-token` | 토큰 문자열 | Alertmanager 가 보내고 통합 API 가 확인한다 |
+| `watchnyang/maemusae-ingest-token` | 토큰 문자열 | 매무새 api 가 `OPS_INGEST_TOKEN` 으로 보내고 통합 API 가 `MAEMUSAE_TOKEN` 으로 확인한다 |
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다. `ACTOR_HMAC_KEY` 를 바꾸면 같은 승인자의 가명이 달라지므로 다시 넣지 않는다.
 
@@ -344,6 +356,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/ops --query VersionId
   jq -n --arg w "$(openssl rand -hex 32)" --arg a "$(openssl rand -hex 32)" --arg s "$(openssl rand -hex 32)" --arg h "$(openssl rand -hex 32)" \
     '{WORKER_TOKEN: $w, APPROVALS_TOKEN: $a, SECURITY_REPORT_TOKEN: $s, ACTOR_HMAC_KEY: $h}')"
 aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --query VersionId --secret-string "$(openssl rand -hex 32)"
+aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token --query VersionId --secret-string "$(openssl rand -hex 32)"
 ```
 
 ## 자원 정리 문서와 다른 점

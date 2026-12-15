@@ -32,8 +32,8 @@ export TF_VAR_admin_principal_arns="$(gh variable get EKS_ADMIN_PRINCIPAL_ARNS)"
 ```sh
 test "$TF_VAR_aws_account_id" = "$(gh variable get AWS_ACCOUNT_ID)" && echo "계정 맞음"      # 계정 맞음
 gh pr view 64 --json state -q .state                                                          # MERGED
-for s in watchnyang/ops watchnyang/alertmanager-token maemusae/github-rollback-app maemusae/litellm; do
-  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 네 번
+for s in watchnyang/ops watchnyang/alertmanager-token watchnyang/maemusae-ingest-token maemusae/github-rollback-app maemusae/litellm; do
+  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 다섯 번
 done
 aws cloudwatch describe-alarms --alarm-names maemusae-alertmanager-heartbeat \
   --query 'MetricAlarms[0].ActionsEnabled'                                                    # false
