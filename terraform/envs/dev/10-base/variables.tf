@@ -201,8 +201,8 @@ variable "llm_secrets" {
 variable "ops_secrets" {
   description = "OPS 프로그램끼리 쓰는 토큰 비밀 이름. 값은 사람이 넣는다(docs/architecture.md \"gitops OPS\")"
   type        = list(string)
-  # alertmanager-token 은 monitoring 도 읽어서 따로 둔다
-  default = ["watchnyang/ops", "watchnyang/alertmanager-token"]
+  # alertmanager-token 은 monitoring 이, maemusae-ingest-token 은 매무새 api 가 함께 읽어서 따로 둔다
+  default = ["watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token"]
 }
 
 variable "security_scan_repositories" {
