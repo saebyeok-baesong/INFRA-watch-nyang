@@ -13,4 +13,3 @@ spec:
         - name: litellm
           env:
             - { name: DATABASE_HOST, value: maemusae-service.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com }
-            - { name: GUARDRAIL_API_BASE, value: "http://guardrail.maemusae.svc.cluster.local:8000" }

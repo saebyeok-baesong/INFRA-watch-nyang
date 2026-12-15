@@ -290,7 +290,7 @@ psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=toke
 - `salt_key` 는 DB 에 저장하는 값의 암호화 키라 한 번 넣은 뒤 바꾸지 않는다.
 - 본문은 남기지 않는다(`turn_off_message_logging`). 모델로 보내기 전에 이메일, 휴대폰 번호, 주민등록번호, OpenAI, AWS, GitHub 키를 가린다(`pii-mask`).
 - NetworkPolicy 로 같은 네임스페이스만 4000 번에 붙을 수 있다.
-- 각 LiteLLM 은 같은 네임스페이스의 가드레일(`watchnyang-guardrail`)을 부를 수 있다. 지금은 `default_on: false` 라 키나 요청에서 켠 것만 거친다. 가드레일이 응답하지 않거나 5초를 넘기면 호출을 막는다(Fail-Closed).
+- 와치냥 LiteLLM 만 가드레일(`watchnyang-guardrail`)을 부를 수 있다. 매무새 LiteLLM 에는 없다. 지금은 `default_on: false` 라 키나 요청에서 켠 것만 거친다. 가드레일이 응답하지 않거나 5초를 넘기면 호출을 막는다(Fail-Closed).
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다.
 
@@ -310,14 +310,16 @@ done
 
 ### 가드레일
 
-| | 매무새 | 와치냥 |
-| --- | --- | --- |
-| 정의 | `gitops/guardrail/` + `values-maemusae.yaml` | `gitops/guardrail/` + `values-watchnyang.yaml` |
-| Argo 앱 | `maemusae-guardrail` | `watchnyang-guardrail` |
-| 노드 | app | ops |
-| 주소 | `http://guardrail.maemusae.svc.cluster.local:8000` | `http://guardrail.watchnyang.svc.cluster.local:8000` |
+코드는 SECURITY-watch-nyang `guardrail/` 이고, 이미지는 그 레포 CI 가 ECR `guardrail` 에 올린다.
 
-두 쪽이 같은 차트와 `images.yaml` 의 `guardrail` 이미지를 쓴다. 가드레일이 멈추면 그 쪽 LiteLLM 호출만 막히고 다른 쪽은 그대로 된다. 비밀, DB, IAM 은 없다. NetworkPolicy 로 같은 네임스페이스의 LiteLLM 과 monitoring(Alloy 지표 수집)만 8000 번에 붙고, 밖으로 나가는 연결은 DNS 까지 모두 막는다.
+| 항목 | 값 |
+| --- | --- |
+| 정의 | `gitops/ops/templates/guardrail.yaml`(Argo 앱 `ops`). `images.yaml` 에 `guardrail` 줄이 있을 때만 뜬다 |
+| 노드, 주소 | ops, `http://guardrail.watchnyang.svc.cluster.local:8000` |
+| LiteLLM 설정 | `gitops/ops/litellm/guardrail.yaml` 이 공통 `config.yaml` 을 `include` 하고 가드레일만 더한다. 와치냥 LiteLLM 은 이 파일로 뜬다 |
+| 부르는 주소 | LiteLLM Generic Guardrail API `POST /beta/litellm_basic_guardrail_api` (보안팀이 만든다) |
+
+비밀, DB, IAM, 지표는 없다. 판단 결과는 stdout JSON 로그로 남는다. NetworkPolicy 로 같은 네임스페이스의 LiteLLM 만 8000 번에 붙고, 밖으로 나가는 연결은 DNS 까지 모두 막는다.
 
 ## gitops OPS
 
@@ -391,7 +393,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --
 | 보내는 것 | 주소 | 받는 쪽이 맞출 것 |
 | --- | --- | --- |
 | Pod 로그, Pod 이벤트(`job="kube-events"`) | `http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push` | Loki Helm 릴리스 이름 `loki`, gateway 켬, `auth_enabled: false`. OPS 는 테넌트 헤더를 보내지 않는다 |
-| 지표(api `/metrics`, 가드레일 `/metrics`, kube-state-metrics, `api-ready` 탐침) | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write` | 릴리스 이름 `kube-prometheus-stack`, `prometheus.prometheusSpec.enableRemoteWriteReceiver: true`, kube-state-metrics ServiceMonitor 끔(Alloy 가 `job="kube-state-metrics"` 로 이미 보낸다) |
+| 지표(api `/metrics`, kube-state-metrics, `api-ready` 탐침) | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write` | 릴리스 이름 `kube-prometheus-stack`, `prometheus.prometheusSpec.enableRemoteWriteReceiver: true`, kube-state-metrics ServiceMonitor 끔(Alloy 가 `job="kube-state-metrics"` 로 이미 보낸다) |
 
 모든 로그와 지표에 `cluster="maemusae"` 가 붙는다. 로그는 `maemusae` namespace(매무새 api, web)와 `watchnyang` namespace(OPS 인프라 이벤트 로그, `event_name` 은 `inf.` 접두)를 모은다. Pod 이벤트와 지표는 지금처럼 `maemusae` 만 모은다. 와치냥을 다른 클러스터로 옮기면 두 주소만 내부 NLB 로 바꾼다.
 

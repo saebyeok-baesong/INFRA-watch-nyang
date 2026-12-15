@@ -1,4 +1,4 @@
-# 매무새 Pod 이벤트를 Loki 로, 지표(api, OPS 통합 API, 가드레일, kube-state-metrics, traefik)와 /health/ready 탐침을 Prometheus 로 보낸다. 여러 개면 수집이 겹쳐서 하나만 띄운다
+# 매무새 Pod 이벤트를 Loki 로, 지표(api, OPS 통합 API, kube-state-metrics, traefik)와 /health/ready 탐침을 Prometheus 로 보낸다. 여러 개면 수집이 겹쳐서 하나만 띄운다
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -83,29 +83,6 @@ spec:
               prometheus.scrape "ops_api" {
                 job_name   = "ops-api"
                 targets    = discovery.relabel.ops_api.output
-                forward_to = [prometheus.remote_write.watchnyang.receiver]
-              }
-
-              discovery.relabel "guardrail" {
-                targets = discovery.kubernetes.endpoints.targets
-                rule {
-                  source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_endpoint_port_name"]
-                  regex         = "(maemusae|watchnyang);guardrail;http"
-                  action        = "keep"
-                }
-                rule {
-                  source_labels = ["__meta_kubernetes_namespace"]
-                  target_label  = "namespace"
-                }
-                rule {
-                  source_labels = ["__meta_kubernetes_pod_name"]
-                  target_label  = "pod"
-                }
-              }
-
-              prometheus.scrape "guardrail" {
-                job_name   = "guardrail"
-                targets    = discovery.relabel.guardrail.output
                 forward_to = [prometheus.remote_write.watchnyang.receiver]
               }
 
