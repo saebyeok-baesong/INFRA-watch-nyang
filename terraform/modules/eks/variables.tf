@@ -39,8 +39,8 @@ variable "admin_principal_arns" {
   type        = list(string)
 }
 
-variable "namespace_editors" {
-  description = "IAM 주체 => 고칠 수 있는 네임스페이스. AmazonEKSEditPolicy 를 그 네임스페이스에만 준다. admin_principal_arns 와 겹치면 안 된다"
+variable "rbac_groups" {
+  description = "IAM 주체 => 쿠버네티스 그룹. 권한은 그 그룹을 묶은 RoleBinding 이 정한다. admin_principal_arns 와 겹치면 안 된다"
   type        = map(list(string))
   default     = {}
 }

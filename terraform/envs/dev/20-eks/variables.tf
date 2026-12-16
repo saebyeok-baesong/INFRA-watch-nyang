@@ -63,11 +63,11 @@ variable "admin_principal_arns" {
   default     = []
 }
 
-variable "namespace_editors" {
-  description = "IAM 주체 => 고칠 수 있는 네임스페이스. 클러스터 관리자가 아닌 팀원에게 그 네임스페이스의 포트포워딩, 로그, 재시작을 준다"
+variable "rbac_groups" {
+  description = "IAM 주체 => 쿠버네티스 그룹. 클러스터 관리자가 아닌 팀원용이고, 그룹의 권한은 gitops 의 RoleBinding 이 정한다"
   type        = map(list(string))
   default = {
-    # 풀스택. OPS api(watchnyang/ops-api) 를 포트포워딩해 시험한다
-    "arn:aws:iam::646170419715:user/fullstack-soyoung" = ["watchnyang"]
+    # 풀스택. 통합 API(watchnyang/ops-api) 포트포워딩만 (gitops/ops/templates/port-forward.yaml)
+    "arn:aws:iam::646170419715:user/fullstack-soyoung" = ["watchnyang-port-forward"]
   }
 }

@@ -35,7 +35,7 @@ output "node_role_security_group_ids" {
   value       = { for k in keys(var.node_groups) : k => lookup(var.node_role_security_group_ids, k, null) }
 }
 
-output "namespace_editors" {
-  description = "IAM 주체 => Edit 권한이 걸린 네임스페이스"
-  value       = { for arn, a in aws_eks_access_policy_association.namespace_editor : arn => a.access_scope[0].namespaces }
+output "rbac_groups" {
+  description = "IAM 주체 => 쿠버네티스 그룹"
+  value       = { for arn, e in aws_eks_access_entry.rbac : arn => e.kubernetes_groups }
 }

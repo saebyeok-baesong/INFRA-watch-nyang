@@ -34,7 +34,7 @@ variables {
   aws_account_id       = "123456789012"
   caller_cidr          = "203.0.113.10/32"
   admin_principal_arns = ["arn:aws:iam::123456789012:user/tester", "arn:aws:iam::123456789012:role/maemusae-gha-apply"]
-  namespace_editors    = { "arn:aws:iam::123456789012:user/fullstack" = ["watchnyang"] }
+  rbac_groups          = { "arn:aws:iam::123456789012:user/fullstack" = ["watchnyang-port-forward"] }
 }
 
 run "default" {
@@ -92,8 +92,8 @@ run "default" {
   }
 
   assert {
-    condition     = module.eks.namespace_editors == { "arn:aws:iam::123456789012:user/fullstack" = toset(["watchnyang"]) }
-    error_message = "팀원은 클러스터 관리자가 아니라 정한 네임스페이스에만 Edit 권한을 받는다"
+    condition     = module.eks.rbac_groups == { "arn:aws:iam::123456789012:user/fullstack" = toset(["watchnyang-port-forward"]) }
+    error_message = "팀원은 EKS 정책 없이 쿠버네티스 그룹만 받는다. 권한은 gitops 의 RoleBinding 이 정한다"
   }
 
   assert {
