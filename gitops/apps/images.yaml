@@ -7,4 +7,4 @@ api: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/api@sha256:3e12415cc57aca
 
 ops: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/ops@sha256:ee8caf7b052031d2f806c6d1a889d3323104c4cbfa0d8654ceb98ebd03cf0c8f
 
-guardrail: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/guardrail@sha256:7ed5ea2699cc9cccb771d998e3cab18a01f87e38b7cd9405d9d09dd47394f1f1
+guardrail: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/guardrail@sha256:8720eed9314d7efb77acd2fa3a6f43a85055f3f408b4b245a36b20fdea577aed
