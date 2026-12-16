@@ -14,7 +14,7 @@ WatchNyang EKS 환경의 인프라와 배포 정의입니다. Argo CD는 이 레
 | `gitops/security/` | 보안 정책, kube-bench, NetworkPolicy (아직 없음) | security |
 | `iam/policies/` | Terraform 이 읽는 IAM 정책 문서 | security, infra |
 
-층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
+층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 개발 현황, 앞으로 할 일, 결정 기록을 포함한 문서 목록은 [docs/README.md](docs/README.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
 
 ## 처음 적용하기
 
