@@ -139,6 +139,17 @@ aws secretsmanager put-secret-value --secret-id maemusae/argocd --secret-string 
 kubectl -n argocd annotate externalsecret argocd-admin force-sync="$(date +%s)" --overwrite
 ```
 
+### 팀원 접속
+
+클러스터 관리자가 아닌 팀원은 맡은 네임스페이스에만 들어갑니다. `terraform/envs/dev/20-eks` 변수 `namespace_editors` 에 IAM 주체와 네임스페이스를 넣으면 그 네임스페이스에서 포트포워딩, 로그 보기, 재시작을 할 수 있습니다(AmazonEKSEditPolicy). 클러스터는 매일 새로 만들어서 손으로 넣은 권한은 다음 날 사라집니다.
+
+```sh
+aws eks update-kubeconfig --name maemusae --region ap-northeast-2 --profile <내 프로필>
+kubectl -n watchnyang port-forward svc/ops-api 18000:8000
+```
+
+컨트롤 플레인은 허용한 IP 에서만 받습니다. 다른 곳에서는 시간 초과가 납니다. 401(`provide credentials`)은 IP 는 통과했지만 위 변수에 내 IAM 주체가 없다는 뜻입니다.
+
 ## 로컬 검사
 
 AWS 에 접속하지 않고 root 모듈을 검사합니다. `terraform test` 는 mock provider 로 plan 합니다(`modules/network` 는 mock apply).

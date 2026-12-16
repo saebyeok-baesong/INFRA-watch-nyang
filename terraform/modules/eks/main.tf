@@ -74,6 +74,27 @@ resource "aws_eks_access_policy_association" "admin" {
   }
 }
 
+# 네임스페이스 하나만 고치는 팀원(포트포워딩, 로그, 재시작). 클러스터 관리자는 아니다
+resource "aws_eks_access_entry" "namespace_editor" {
+  for_each = var.namespace_editors
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.key
+}
+
+resource "aws_eks_access_policy_association" "namespace_editor" {
+  for_each = aws_eks_access_entry.namespace_editor
+
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = each.value.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+
+  access_scope {
+    type       = "namespace"
+    namespaces = var.namespace_editors[each.key]
+  }
+}
+
 data "aws_iam_policy_document" "node_trust" {
   statement {
     actions = ["sts:AssumeRole"]

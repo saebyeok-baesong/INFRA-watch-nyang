@@ -39,7 +39,7 @@ terraform/
 | §2.3 EKS node SG (노드 간, NLB 헬스체크) | 10-base | `aws_security_group.node` 와 규칙 3개. 20-eks 가 노드에 붙인다 |
 | §2.3 RDS SG (5432 from node SG) | 10-base | `aws_security_group.rds`, `aws_vpc_security_group_ingress_rule.rds_from_node` |
 | §3.1 클러스터, private 2a+2c | 20-eks | `modules/eks/main.tf` `aws_eks_cluster.this` |
-| §3.1 Access Entry | 20-eks | `access_config` (API 모드), `aws_eks_access_entry.admin`, `aws_eks_access_policy_association.admin` |
+| §3.1 Access Entry | 20-eks | `access_config` (API 모드), `aws_eks_access_entry.admin`, `aws_eks_access_policy_association.admin`, 팀원은 `aws_eks_access_entry.namespace_editor` (변수 `namespace_editors`, 네임스페이스 Edit) |
 | §3.1 Pod Identity 연결 | 20-eks | `envs/dev/20-eks/main.tf` `aws_eks_pod_identity_association.this` |
 | §3.1 애드온 6개 | 20-eks | `aws_eks_addon.before_nodes` (vpc-cni, kube-proxy, eks-pod-identity-agent), `aws_eks_addon.after_nodes` (coredns, aws-ebs-csi-driver, metrics-server) |
 | §3.2 노드그룹 platform(2c), ops(2c), app(2a), t4g.large, AL2023 ARM64, `role` 라벨과 taint | 20-eks | `aws_eks_node_group.this`, `aws_launch_template.node` (변수 `node_groups`) |

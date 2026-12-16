@@ -39,6 +39,12 @@ variable "admin_principal_arns" {
   type        = list(string)
 }
 
+variable "namespace_editors" {
+  description = "IAM 주체 => 고칠 수 있는 네임스페이스. AmazonEKSEditPolicy 를 그 네임스페이스에만 준다. admin_principal_arns 와 겹치면 안 된다"
+  type        = map(list(string))
+  default     = {}
+}
+
 variable "node_groups" {
   description = "노드그룹 이름 => AZ, 인스턴스, 대수. 이름이 노드 라벨과 taint role=<이름> 이 된다"
   type = map(object({

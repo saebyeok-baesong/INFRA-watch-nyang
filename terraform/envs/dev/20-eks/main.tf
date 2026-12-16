@@ -49,6 +49,7 @@ module "eks" {
   endpoint_public_access_cidrs = distinct(concat(var.endpoint_allowed_cidrs, [var.caller_cidr]))
   # apply 하는 주체는 bootstrap_cluster_creator_admin_permissions 로 이미 관리자다. 같은 주체로 항목을 또 만들면 충돌한다
   admin_principal_arns = [for arn in var.admin_principal_arns : arn if arn != data.aws_iam_session_context.current.issuer_arn]
+  namespace_editors    = var.namespace_editors
   node_groups          = var.node_groups
   tags                 = local.tags
 }
