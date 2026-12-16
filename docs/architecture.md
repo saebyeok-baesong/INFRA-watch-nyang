@@ -290,6 +290,7 @@ psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=toke
 - `salt_key` 는 DB 에 저장하는 값의 암호화 키라 한 번 넣은 뒤 바꾸지 않는다.
 - 본문은 남기지 않는다(`turn_off_message_logging`). 모델로 보내기 전에 이메일, 휴대폰 번호, 주민등록번호, OpenAI, AWS, GitHub 키를 가린다(`pii-mask`).
 - NetworkPolicy 로 같은 네임스페이스만 4000 번에 붙을 수 있다.
+- 와치냥 LiteLLM 만 가드레일(`watchnyang-guardrail`)을 부를 수 있다. 매무새 LiteLLM 에는 없다. 지금은 `default_on: false` 라 키나 요청에서 켠 것만 거친다. 가드레일이 응답하지 않거나 5초를 넘기면 호출을 막는다(Fail-Closed).
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다.
 
@@ -306,6 +307,19 @@ done
 ```
 
 매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다.
+
+### 가드레일
+
+코드는 SECURITY-watch-nyang `guardrail/` 이고, 이미지는 그 레포 CI 가 ECR `guardrail` 에 올린다.
+
+| 항목 | 값 |
+| --- | --- |
+| 정의 | `gitops/ops/templates/guardrail.yaml`(Argo 앱 `ops`). `images.yaml` 에 `guardrail` 줄이 있을 때만 뜬다 |
+| 노드, 주소 | ops, `http://guardrail.watchnyang.svc.cluster.local:8000` |
+| LiteLLM 설정 | `gitops/ops/litellm/guardrail.yaml` 이 공통 `config.yaml` 을 `include` 하고 가드레일만 더한다. 와치냥 LiteLLM 은 이 파일로 뜬다 |
+| 부르는 주소 | LiteLLM Generic Guardrail API `POST /beta/litellm_basic_guardrail_api` (보안팀이 만든다) |
+
+비밀, DB, IAM, 지표는 없다. 판단 결과는 stdout JSON 로그로 남는다. NetworkPolicy 로 같은 네임스페이스의 LiteLLM 만 8000 번에 붙고, 밖으로 나가는 연결은 DNS 까지 모두 막는다.
 
 ## gitops OPS
 
