@@ -139,6 +139,17 @@ aws secretsmanager put-secret-value --secret-id maemusae/argocd --secret-string 
 kubectl -n argocd annotate externalsecret argocd-admin force-sync="$(date +%s)" --overwrite
 ```
 
+### 팀원 접속
+
+클러스터 관리자가 아닌 팀원에게는 필요한 일만 엽니다. `terraform/envs/dev/20-eks` 변수 `rbac_groups` 에 IAM 주체와 쿠버네티스 그룹을 넣고, 그 그룹이 할 수 있는 일은 gitops 의 Role 로 정합니다. 지금 있는 그룹은 `watchnyang-port-forward`(통합 API 포트포워딩만, `gitops/ops/templates/port-forward.yaml`) 하나입니다. Secret, 로그, 배포 수정은 주지 않습니다. 클러스터는 매일 새로 만들어서 손으로 넣은 권한은 다음 날 사라집니다.
+
+```sh
+aws eks update-kubeconfig --name maemusae --region ap-northeast-2 --profile <내 프로필>
+kubectl -n watchnyang port-forward svc/ops-api 18000:8000
+```
+
+`/livez`, `/readyz` 말고는 호출하는 프로그램마다 정한 토큰이 있어야 합니다(OPS `app/auth.py`). 컨트롤 플레인은 허용한 IP 에서만 받습니다. 다른 곳에서는 시간 초과가 납니다. 401(`provide credentials`)은 IP 는 통과했지만 위 변수에 내 IAM 주체가 없다는 뜻입니다.
+
 ## 로컬 검사
 
 AWS 에 접속하지 않고 root 모듈을 검사합니다. `terraform test` 는 mock provider 로 plan 합니다(`modules/network` 는 mock apply).

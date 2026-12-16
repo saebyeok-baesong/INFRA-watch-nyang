@@ -34,6 +34,7 @@ variables {
   aws_account_id       = "123456789012"
   caller_cidr          = "203.0.113.10/32"
   admin_principal_arns = ["arn:aws:iam::123456789012:user/tester", "arn:aws:iam::123456789012:role/maemusae-gha-apply"]
+  rbac_groups          = { "arn:aws:iam::123456789012:user/fullstack" = ["watchnyang-port-forward"] }
 }
 
 run "default" {
@@ -88,6 +89,11 @@ run "default" {
   assert {
     condition     = module.eks.addons == tolist(["aws-ebs-csi-driver", "coredns", "eks-pod-identity-agent", "kube-proxy", "metrics-server", "vpc-cni"])
     error_message = "EKS 애드온 6개. metrics-server 는 매무새 HPA 가 쓴다"
+  }
+
+  assert {
+    condition     = module.eks.rbac_groups == { "arn:aws:iam::123456789012:user/fullstack" = toset(["watchnyang-port-forward"]) }
+    error_message = "팀원은 EKS 정책 없이 쿠버네티스 그룹만 받는다. 권한은 gitops 의 RoleBinding 이 정한다"
   }
 
   assert {

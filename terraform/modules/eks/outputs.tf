@@ -34,3 +34,8 @@ output "node_role_security_group_ids" {
   description = "노드그룹 이름 => 시작 템플릿에 더 붙인 역할 보안 그룹 (없으면 null, 그 노드는 RDS 에 닿지 않는다)"
   value       = { for k in keys(var.node_groups) : k => lookup(var.node_role_security_group_ids, k, null) }
 }
+
+output "rbac_groups" {
+  description = "IAM 주체 => 쿠버네티스 그룹"
+  value       = { for arn, e in aws_eks_access_entry.rbac : arn => e.kubernetes_groups }
+}

@@ -1,0 +1,33 @@
+# 팀원이 내 PC 에서 통합 API 를 부를 수 있게 포트포워딩만 허용한다
+#   kubectl -n watchnyang port-forward svc/ops-api 18000:8000
+# 그룹은 20-eks 변수 rbac_groups 가 Access Entry 에 붙인다. Secret, 로그, 배포 수정은 주지 않는다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ops-api-port-forward
+rules:
+  # kubectl 이 Service 의 selector 로 Pod 를 찾는다
+  - apiGroups: [""]
+    resources: [services]
+    resourceNames: [ops-api]
+    verbs: [get]
+  # Pod 이름은 배포마다 바뀌어 이름으로 좁히지 못한다
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ops-api-port-forward
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: watchnyang-port-forward
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ops-api-port-forward
