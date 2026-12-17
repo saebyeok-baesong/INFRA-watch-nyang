@@ -86,6 +86,9 @@ spec:
                   matchers: [alertname="InfoInhibitor"]
                 - receiver: "null"
                   matchers: ['severity="info"']
+                # 보안 경보는 OPS 를 거치지 않고 기존 경보 채널로 보낸다
+                - receiver: discord
+                  matchers: ['kind="security"']
                 # 이름은 OPS app/alerts.py 의 ALERT_KINDS 와 같다
                 - receiver: ops
                   matchers:
