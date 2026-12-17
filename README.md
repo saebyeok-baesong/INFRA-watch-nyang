@@ -14,7 +14,7 @@ WatchNyang EKS 환경의 인프라와 배포 정의입니다. Argo CD는 이 레
 | `gitops/security/` | 보안 정책, kube-bench, NetworkPolicy (아직 없음) | security |
 | `iam/policies/` | Terraform 이 읽는 IAM 정책 문서 | security, infra |
 
-층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
+층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 개발 현황, 앞으로 할 일, 결정 기록을 포함한 문서 목록은 [docs/README.md](docs/README.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
 
 ## 처음 적용하기
 
@@ -111,7 +111,7 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 | `eks.sh leftovers` | `Layer=eks` 태그(NAT Gateway 포함), LB Controller 태그, VPC CNI ENI 가 남았는지 확인 |
 | `eks.sh connect <대상>` | 아래 "접속" |
 
-코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다.
+코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다. 여러 날 계속 띄워 두려면 저장소 변수 `EKS_ALWAYS_ON` 에 끝낼 KST 시각을 `2026-12-30T00:00` 처럼 넣습니다. 그 시각 전까지 스케줄과 EventBridge 의 `sweep` 이 건너뛰고, 시각이 지나면 다음 `sweep` 이 코어타임 밖이면 내립니다. 끝을 정하지 않으려면 `true` 를 넣지만, 비용이 계속 나가므로 시각을 권합니다. 값을 읽지 못하면 평소처럼 정리합니다. 손으로 `down` 을 고르면 그대로 내려갑니다. 계속 띄우면 시간당 약 0.5 달러(EKS, 노드 3대, NAT, RDS 2대, NLB, 공인 IPv4)가 나갑니다.
 
 RDS 2대(service, ops)는 코어타임에만 켭니다. 클러스터가 없는 시간에는 DB 를 쓰는 앱도 없기 때문입니다. 코어타임 밖에 돌던 탈퇴 계정 정리(SERVICE `account-purge`, 03:00)는 클러스터 안 CronJob(`gitops/maemusae/templates/account-purge.yaml`, 평일 15:00)으로 옮겼습니다. `up`, `down` 은 DB 마다 지금 상태를 먼저 읽고 다를 때만 시작하거나 정지해서, 이미 켜져 있거나 꺼져 있으면 넘어갑니다. RDS 는 정지 7일 뒤 스스로 켜지는데, 그 이벤트(RDS-EVENT-0154)는 Discord 로 알리고 다음 `sweep` 이 다시 끕니다.
 
@@ -138,6 +138,17 @@ Argo CD 비밀번호는 Secrets Manager `maemusae/argocd` 에 처음 한 번 넣
 aws secretsmanager put-secret-value --secret-id maemusae/argocd --secret-string "$(openssl rand -base64 32 | tr -d '/+=' | cut -c1-32)"
 kubectl -n argocd annotate externalsecret argocd-admin force-sync="$(date +%s)" --overwrite
 ```
+
+### 팀원 접속
+
+클러스터 관리자가 아닌 팀원에게는 필요한 일만 엽니다. `terraform/envs/dev/20-eks` 변수 `rbac_groups` 에 IAM 주체와 쿠버네티스 그룹을 넣고, 그 그룹이 할 수 있는 일은 gitops 의 Role 로 정합니다. 지금 있는 그룹은 `watchnyang-port-forward`(통합 API 포트포워딩만, `gitops/ops/templates/port-forward.yaml`) 하나입니다. Secret, 로그, 배포 수정은 주지 않습니다. 클러스터는 매일 새로 만들어서 손으로 넣은 권한은 다음 날 사라집니다.
+
+```sh
+aws eks update-kubeconfig --name maemusae --region ap-northeast-2 --profile <내 프로필>
+kubectl -n watchnyang port-forward svc/ops-api 18000:8000
+```
+
+`/livez`, `/readyz` 말고는 호출하는 프로그램마다 정한 토큰이 있어야 합니다(OPS `app/auth.py`). 컨트롤 플레인은 허용한 IP 에서만 받습니다. 다른 곳에서는 시간 초과가 납니다. 401(`provide credentials`)은 IP 는 통과했지만 위 변수에 내 IAM 주체가 없다는 뜻입니다.
 
 ## 로컬 검사
 

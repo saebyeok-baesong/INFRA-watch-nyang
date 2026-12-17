@@ -5,3 +5,8 @@ resources:
 patches:
   - path: litellm.yaml
   - path: keys-job.yaml
+configMapGenerator:
+  - name: litellm
+    behavior: merge
+    files:
+      - guardrail.yaml

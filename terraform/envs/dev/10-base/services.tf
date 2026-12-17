@@ -18,8 +18,8 @@ resource "aws_ecr_lifecycle_policy" "this" {
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description  = "keep last ${var.ecr_keep_images} images"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = var.ecr_keep_images }
+      description  = "keep last ${lookup(var.ecr_keep_images_overrides, each.key, var.ecr_keep_images)} images"
+      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = lookup(var.ecr_keep_images_overrides, each.key, var.ecr_keep_images) }
       action       = { type = "expire" }
     }]
   })

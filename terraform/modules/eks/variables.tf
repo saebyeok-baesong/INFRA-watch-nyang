@@ -39,6 +39,12 @@ variable "admin_principal_arns" {
   type        = list(string)
 }
 
+variable "rbac_groups" {
+  description = "IAM 주체 => 쿠버네티스 그룹. 권한은 그 그룹을 묶은 RoleBinding 이 정한다. admin_principal_arns 와 겹치면 안 된다"
+  type        = map(list(string))
+  default     = {}
+}
+
 variable "node_groups" {
   description = "노드그룹 이름 => AZ, 인스턴스, 대수. 이름이 노드 라벨과 taint role=<이름> 이 된다"
   type = map(object({

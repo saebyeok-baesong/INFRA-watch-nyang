@@ -1,0 +1,12 @@
+include:
+  - config.yaml
+guardrails:
+  - guardrail_name: watchnyang-guardrail
+    litellm_params:
+      guardrail: generic_guardrail_api
+      mode: [pre_call, post_call]
+      api_base: http://guardrail.watchnyang.svc.cluster.local:8000
+      default_on: false
+      timeout: 5
+      unreachable_fallback: fail_closed
+      fail_on_error: true

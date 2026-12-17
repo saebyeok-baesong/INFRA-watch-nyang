@@ -74,6 +74,15 @@ resource "aws_eks_access_policy_association" "admin" {
   }
 }
 
+# 클러스터 관리자가 아닌 팀원. EKS 정책 없이 쿠버네티스 그룹만 붙이고, 그 그룹의 권한은 gitops 의 Role 이 정한다
+resource "aws_eks_access_entry" "rbac" {
+  for_each = var.rbac_groups
+
+  cluster_name      = aws_eks_cluster.this.name
+  principal_arn     = each.key
+  kubernetes_groups = each.value
+}
+
 data "aws_iam_policy_document" "node_trust" {
   statement {
     actions = ["sts:AssumeRole"]

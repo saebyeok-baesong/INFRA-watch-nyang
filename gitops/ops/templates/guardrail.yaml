@@ -1,0 +1,63 @@
+{{- if .Values.guardrail }}
+# 와치냥 LiteLLM 앞 가드레일. 코드는 SECURITY-watch-nyang guardrail/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: guardrail
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: guardrail }
+  template:
+    metadata:
+      labels: { app: guardrail }
+    spec:
+      {{- include "ops.pod" . | nindent 6 }}
+      containers:
+        - name: guardrail
+          image: {{ .Values.guardrail }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          securityContext:
+            {{- include "ops.container" . | nindent 12 }}
+            readOnlyRootFilesystem: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: guardrail
+spec:
+  selector: { app: guardrail }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: guardrail
+spec:
+  podSelector:
+    matchLabels: { app: guardrail }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: litellm }
+      ports:
+        - { port: 8000 }
+  egress: []
+{{- end }}

@@ -27,8 +27,8 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(aws_ecr_repository.this) == ["api", "ops", "ops-web", "web"]
-    error_message = "ECR 저장소는 매무새의 web, api, OPS 이미지 하나(ops), 와치냥 Web(ops-web)"
+    condition     = keys(aws_ecr_repository.this) == ["api", "guardrail", "ops", "ops-web", "web"]
+    error_message = "ECR 저장소는 매무새의 web, api, OPS 이미지 하나(ops), 와치냥 Web(ops-web), 가드레일(guardrail)"
   }
 
   assert {
@@ -37,7 +37,12 @@ run "no_domain" {
   }
 
   assert {
-    condition     = keys(aws_iam_role.ecr_push) == ["saebyeok-baesong/OPS-watch-nyang", "saebyeok-baesong/SERVICE-maemusae", "saebyeok-baesong/SERVICE-watch-nyang"]
+    condition     = { for k, p in aws_ecr_lifecycle_policy.this : k => jsondecode(p.policy).rules[0].selection.countNumber } == { api = 30, guardrail = 5, ops = 30, ops-web = 30, web = 30 }
+    error_message = "가드레일만 이미지 5개, 나머지는 30개를 남긴다"
+  }
+
+  assert {
+    condition     = keys(aws_iam_role.ecr_push) == ["saebyeok-baesong/OPS-watch-nyang", "saebyeok-baesong/SECURITY-watch-nyang", "saebyeok-baesong/SERVICE-maemusae", "saebyeok-baesong/SERVICE-watch-nyang"]
     error_message = "ECR push 역할은 GitHub 저장소마다 하나"
   }
 

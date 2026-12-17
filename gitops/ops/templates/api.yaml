@@ -1,4 +1,4 @@
-# 통합 API. watchnyang DB 의 incident, security 스키마에 쓰는 것은 이것뿐이다. 밖으로 열지 않는다
+# 통합 API. watchnyang DB 의 infra_incident, security 스키마에 쓰는 것은 이것뿐이다. 밖으로 열지 않는다
 apiVersion: v1
 kind: ServiceAccount
 metadata:
