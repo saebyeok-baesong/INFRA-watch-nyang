@@ -1,11 +1,10 @@
 -- ops 인스턴스에 마스터 사용자(maemusae)로 한 번 실행한다. 실행 방법은 docs/architecture.md "ops DB 역할 만들기"
 -- 다시 실행해도 같은 상태가 된다. 비밀번호 없는 역할이라 IAM 토큰으로만 로그인한다
--- 예전 incident, security DB 와 그 역할(incident_app, incident_owner, security_app)은 건드리지 않는다. IAM 정책이 없어 접속할 수 없고, 삭제는 따로 한다
 \set ON_ERROR_STOP on
 
 -- watchnyang_owner: watchnyang DB 와 스키마의 소유자. OPS migrate Job 만 쓴다. 테이블 권한은 이 Job 이 테이블마다 준다
--- ingest_app: 통합 API(ops-api). incident, security 에 쓰는 앱 계정은 이것뿐이다
--- worker_app: 분석과 보고서(ops-worker). incident, security 는 읽기만 하고 langgraph 체크포인트만 직접 쓴다
+-- ingest_app: 통합 API(ops-api). infra_incident, security 에 쓰는 앱 계정은 이것뿐이다
+-- worker_app: 분석과 보고서(ops-worker). infra_incident, security 는 읽기만 하고 langgraph 체크포인트만 직접 쓴다
 -- web_app: 와치냥 Web. 읽기만 한다
 -- litellm_app: 가상 키, 예산, 사용량. LiteLLM 이 시작할 때 스스로 마이그레이션해서 소유자로 접속한다
 SELECT format('CREATE ROLE %I LOGIN', r)
@@ -45,16 +44,20 @@ REVOKE CONNECT ON DATABASE litellm FROM PUBLIC;
 GRANT CONNECT ON DATABASE watchnyang TO maemusae, watchnyang_owner, ingest_app, worker_app, web_app;
 GRANT CONNECT ON DATABASE litellm TO litellm_app;
 
-CREATE SCHEMA IF NOT EXISTS incident AUTHORIZATION watchnyang_owner;
+SELECT 'ALTER SCHEMA incident RENAME TO infra_incident'
+WHERE EXISTS (SELECT FROM pg_namespace WHERE nspname = 'incident')
+  AND NOT EXISTS (SELECT FROM pg_namespace WHERE nspname = 'infra_incident')\gexec
+
+CREATE SCHEMA IF NOT EXISTS infra_incident AUTHORIZATION watchnyang_owner;
 CREATE SCHEMA IF NOT EXISTS security AUTHORIZATION watchnyang_owner;
 CREATE SCHEMA IF NOT EXISTS langgraph AUTHORIZATION watchnyang_owner;
-GRANT USAGE ON SCHEMA incident, security TO ingest_app, worker_app, web_app;
+GRANT USAGE ON SCHEMA infra_incident, security TO ingest_app, worker_app, web_app;
 GRANT USAGE ON SCHEMA langgraph TO worker_app;
 
 REVOKE watchnyang_owner, litellm_app FROM maemusae;
 COMMIT;
 
 -- watchnyang_owner 는 정하지 않는다. 마이그레이션이 스키마마다 접속하면서 직접 정한다
-ALTER ROLE ingest_app IN DATABASE watchnyang SET search_path = incident, security, public;
-ALTER ROLE worker_app IN DATABASE watchnyang SET search_path = incident, security, langgraph, public;
-ALTER ROLE web_app IN DATABASE watchnyang SET search_path = incident, security, public;
+ALTER ROLE ingest_app IN DATABASE watchnyang SET search_path = infra_incident, security, public;
+ALTER ROLE worker_app IN DATABASE watchnyang SET search_path = infra_incident, security, langgraph, public;
+ALTER ROLE web_app IN DATABASE watchnyang SET search_path = infra_incident, security, public;

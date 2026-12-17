@@ -226,11 +226,11 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있습니다. 와치냥 데이터는 `watchnyang` 에, LiteLLM 의 키와 사용량은 `litellm` 에 있습니다. `watchnyang` 은 스키마 `incident`, `security`, `langgraph` 로 나눕니다.
+RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있습니다. 와치냥 데이터는 `watchnyang` 에, LiteLLM 의 키와 사용량은 `litellm` 에 있습니다. `watchnyang` 은 스키마 `infra_incident`(인프라 장애), `security`(보안 사건, 스캔), `langgraph` 로 나눕니다.
 
 모든 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. 프로그램마다 자기 역할로만 접속합니다.
 
-| DB 역할 | `incident`, `security` | `langgraph` | 접속하는 서비스 계정 | 최대 연결 |
+| DB 역할 | `infra_incident`, `security` | `langgraph` | 접속하는 서비스 계정 | 최대 연결 |
 | --- | --- | --- | --- | --- |
 | `ingest_app` | 읽기, 쓰기 | 없음 | `ops-api` | 16 |
 | `worker_app` | 읽기 | 읽기, 쓰기 | `ops-worker` | 12 |
@@ -238,8 +238,6 @@ RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있
 | `watchnyang_owner` | 소유자 | 소유자 | `ops-migrate` | 2 |
 
 이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 을 더해 58 이고 `max_connections` 는 79 입니다.
-
-예전에 만든 `incident`, `security` DB 는 지우지 않습니다. 접속할 수 있는 IAM 정책은 없습니다. 데이터를 확인한 뒤 따로 지웁니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 ops 노드의 일회용 psql Pod 로 실행합니다. ops DB 는 ops 노드에서 오는 접속만 받습니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -373,7 +371,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/alertmanager-token --
 | 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-worker` 의 읽기 권한 | 위 "보안 스캔 업로드" |
 | §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "NLB 경보는 미리 만들 수 없습니다" |
 | §6 CloudWatch 로그 그룹 | Discord 경보 Lambda 의 로그 그룹 하나(14일)만 만든다 | 앱과 플랫폼 로그는 Loki 로 간다. 컨트롤 플레인 로그는 매일 지우는 클러스터라 끈다 |
-| §5.1 RDS x3 (security, incident, service) | RDS 2개. 둘 다 코어타임에만 켜고, ops 안에 watchnyang, litellm DB 를 둔다. incident, security 는 watchnyang 안의 스키마다 | [결정 기록](decisions.md)의 RDS 대수 행 참고 |
+| §5.1 RDS x3 (security, incident, service) | RDS 2개. 둘 다 코어타임에만 켜고, ops 안에 watchnyang, litellm DB 를 둔다. infra_incident, security 는 watchnyang 안의 스키마다 | [결정 기록](decisions.md)의 RDS 대수 행 참고 |
 | §5.2 S3 uploads, loki 와 CloudTrail 버킷 | S3 2개. public 과, 접두사(`mms/`, `loki/`, `cloudtrail/`, `security-scans/`)로 나눈 private | 위 "S3 버킷" |
 | 문서에 없음 | DB 전용 서브넷 2a, 2c 와 기본 경로 없는 라우팅 테이블 | 위 "RDS 는 DB 전용 서브넷에 있습니다" |
 | 문서에 없음 | RDS 이벤트 구독 | [결정 기록](decisions.md) 참고 |
