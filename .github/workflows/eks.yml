@@ -3,7 +3,8 @@ name: eks
 # 20-eks, 30-platform 층을 코어타임(평일 KST)에만 띄운다. 운영 방법은 README.md
 # - 올리기: 평일 13:40 KST. 저장소 변수 EKS_SCHEDULE_ENABLED=true 일 때만 돈다
 # - 정리: 매시 5분, 35분. 코어타임이 17:30에 끝나서 30분 간격으로 본다. 코어타임 밖이면 eks.sh sweep 이 두 층을 지운다.
-#   저장소 변수 EKS_ALWAYS_ON=true 이면 sweep 을 건너뛴다(EventBridge 가 부르는 sweep 도). 손으로 고른 down 은 그대로 돈다
+#   저장소 변수 EKS_ALWAYS_ON 이 true 이거나 KST 시각(2026-12-30T00:00) 전이면 sweep 을 건너뛴다(EventBridge 가 부르는 sweep 도).
+#   시각이 지나면 다음 sweep 이 평소처럼 내린다. 값을 읽지 못하면 평소처럼 정리한다. 손으로 고른 down 은 그대로 돈다
 on:
   schedule:
     - cron: "40 4 * * 1-5" # 13:40 KST. eks.sh 의 UP_AT, 아래 Decide action 의 비교 문자열과 같아야 한다
@@ -53,7 +54,16 @@ jobs:
           elif [ "$ENABLED" = "true" ]; then action=up
           else action=skip; echo "::notice::EKS_SCHEDULE_ENABLED 가 true 가 아니라 올리지 않습니다."
           fi
-          if [ "$action" = sweep ] && [ "$ALWAYS_ON" = "true" ]; then action=skip; echo "::notice::EKS_ALWAYS_ON 이 true 라 정리하지 않습니다."; fi
+          if [ "$action" = sweep ] && [ -n "$ALWAYS_ON" ]; then
+            now=$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M)
+            if [ "$ALWAYS_ON" = "true" ]; then action=skip; echo "::notice::EKS_ALWAYS_ON 이 true 라 정리하지 않습니다."
+            elif [[ "$ALWAYS_ON" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$ ]]; then
+              if [[ "$now" < "$ALWAYS_ON" ]]; then action=skip; echo "::notice::EKS_ALWAYS_ON($ALWAYS_ON KST) 전이라 정리하지 않습니다."
+              else echo "::notice::EKS_ALWAYS_ON($ALWAYS_ON KST) 이 지나 평소처럼 정리합니다."
+              fi
+            else echo "::warning::EKS_ALWAYS_ON 값을 읽지 못해 평소처럼 정리합니다. true 나 2026-12-30T00:00 형식(KST)을 씁니다."
+            fi
+          fi
           if [ -z "$ROLE" ] || [ -z "$TF_VAR_aws_account_id" ]; then action=skip; echo "::notice::AWS_APPLY_ROLE_ARN 또는 AWS_ACCOUNT_ID 가 없어 건너뜁니다."; fi
           echo "name=$action" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
