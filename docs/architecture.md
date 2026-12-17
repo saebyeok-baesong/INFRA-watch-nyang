@@ -239,8 +239,6 @@ RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있
 
 이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 을 더해 58 이고 `max_connections` 는 79 입니다.
 
-예전에 만든 `incident`, `security` DB 는 지우지 않습니다. 접속할 수 있는 IAM 정책은 없습니다. 데이터를 확인한 뒤 따로 지웁니다.
-
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 ops 노드의 일회용 psql Pod 로 실행합니다. ops DB 는 ops 노드에서 오는 접속만 받습니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
 ```sh

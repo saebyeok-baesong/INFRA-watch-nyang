@@ -1,6 +1,5 @@
 -- ops 인스턴스에 마스터 사용자(maemusae)로 한 번 실행한다. 실행 방법은 docs/architecture.md "ops DB 역할 만들기"
 -- 다시 실행해도 같은 상태가 된다. 비밀번호 없는 역할이라 IAM 토큰으로만 로그인한다
--- 예전 incident, security DB 와 그 역할(incident_app, incident_owner, security_app)은 건드리지 않는다. IAM 정책이 없어 접속할 수 없고, 삭제는 따로 한다
 \set ON_ERROR_STOP on
 
 -- watchnyang_owner: watchnyang DB 와 스키마의 소유자. OPS migrate Job 만 쓴다. 테이블 권한은 이 Job 이 테이블마다 준다
