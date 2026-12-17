@@ -111,7 +111,7 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 | `eks.sh leftovers` | `Layer=eks` 태그(NAT Gateway 포함), LB Controller 태그, VPC CNI ENI 가 남았는지 확인 |
 | `eks.sh connect <대상>` | 아래 "접속" |
 
-코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다.
+코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다. 날짜 제한 없이 계속 띄워 두려면 저장소 변수 `EKS_ALWAYS_ON=true` 를 넣습니다. 스케줄과 EventBridge 의 `sweep` 이 건너뛰고, 손으로 `down` 을 고르면 그대로 내려갑니다. 변수를 지우면 다음 `sweep` 이 코어타임 밖이면 내립니다.
 
 RDS 2대(service, ops)는 코어타임에만 켭니다. 클러스터가 없는 시간에는 DB 를 쓰는 앱도 없기 때문입니다. 코어타임 밖에 돌던 탈퇴 계정 정리(SERVICE `account-purge`, 03:00)는 클러스터 안 CronJob(`gitops/maemusae/templates/account-purge.yaml`, 평일 15:00)으로 옮겼습니다. `up`, `down` 은 DB 마다 지금 상태를 먼저 읽고 다를 때만 시작하거나 정지해서, 이미 켜져 있거나 꺼져 있으면 넘어갑니다. RDS 는 정지 7일 뒤 스스로 켜지는데, 그 이벤트(RDS-EVENT-0154)는 Discord 로 알리고 다음 `sweep` 이 다시 끕니다.
 
