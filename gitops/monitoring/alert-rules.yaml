@@ -25,6 +25,11 @@ spec:
           labels: { severity: warning, namespace: maemusae, app: api, container: api }
           annotations:
             summary: "api 5xx 비율이 5분 동안 {{ $value | humanizePercentage }}입니다"
+        - alert: MaemusaeSummaryMissing
+          expr: time() - max by (service) (service_http_summary_received_timestamp_seconds{job="ops-api", service="maemusae-api"}) > 300
+          labels: { severity: warning, namespace: maemusae, app: api, container: api }
+          annotations:
+            summary: "매무새 1분 요약이 {{ $value | humanizeDuration }}째 들어오지 않습니다"
         - alert: KubePodOOMKilled
           expr: |
             increase(kube_pod_container_status_restarts_total{namespace="maemusae"}[10m]) > 0
