@@ -48,6 +48,33 @@ def booting(db_id):
     return last["Message"] == "DB instance stopped" or datetime.now(timezone.utc) - last["Date"] < BOOT_GRACE
 
 
+AUTO = "AWS 가 자동으로 처리하고 있습니다. 10분 안에 끝났다는 알림이 없으면 RDS 콘솔을 확인하세요"
+GROW = "RDS 저장 공간을 늘리세요"
+# (등급, 제목, 영향, 할 일). 영향과 할 일이 None 이면 문제가 끝났다는 알림이다
+RDS_EVENTS = {
+    "RDS-EVENT-0004": ("[긴급]", "DB 가 꺼졌습니다", "이 DB 를 쓰는 서비스가 멈춥니다", "RDS 콘솔에서 상태를 확인하세요"),
+    "RDS-EVENT-0006": ("[주의]", "켜져 있던 DB 가 스스로 다시 시작했습니다", "재시작하는 동안 서비스가 잠깐 끊겼을 수 있습니다", "매무새 접속을 확인하고, RDS 로그에서 재시작 이유를 찾으세요"),
+    "RDS-EVENT-0007": ("[긴급]", "저장 공간이 다 찼습니다", "DB 에 저장할 수 없어 서비스가 멈춥니다", GROW),
+    "RDS-EVENT-0013": ("[주의]", "예비 DB 로 바꾸기 시작했습니다", "바꾸는 동안 DB 연결이 끊깁니다", AUTO),
+    "RDS-EVENT-0020": ("[긴급]", "DB 가 멈춰 복구를 시작했습니다", "복구가 끝날 때까지 이 DB 를 쓰는 서비스가 멈춥니다", AUTO),
+    "RDS-EVENT-0021": ("[해결]", "DB 복구가 끝났습니다", None, None),
+    "RDS-EVENT-0026": ("[주의]", "DB 점검(패치)을 시작했습니다", "점검하는 동안 이 DB 를 쓰는 서비스가 멈춥니다", AUTO),
+    "RDS-EVENT-0027": ("[해결]", "DB 점검(패치)이 끝났습니다", None, None),
+    "RDS-EVENT-0031": ("[긴급]", "DB 가 고장 상태입니다", "이 DB 를 쓰는 서비스가 멈춥니다", "RDS 콘솔에서 상태를 확인하고, 되살아나지 않으면 백업 시점으로 복원하세요"),
+    "RDS-EVENT-0049": ("[해결]", "예비 DB 로 바꾸기가 끝났습니다", None, None),
+    "RDS-EVENT-0089": ("[긴급]", "저장 공간이 거의 찼습니다", "가득 차면 DB 가 멈춥니다", GROW),
+    "RDS-EVENT-0221": ("[긴급]", "저장 공간이 차서 DB 가 꺼졌습니다", "이 DB 를 쓰는 서비스가 멈춥니다", GROW),
+    "RDS-EVENT-0222": ("[긴급]", "저장 공간이 거의 찼습니다", "가득 차면 DB 가 멈춥니다", GROW),
+}
+EMOJI = {"[긴급]": "🔴", "[주의]": "🟡", "[해결]": "✅"}
+DONE = "문제가 끝났습니다. 할 일은 없습니다."
+
+
+def render(level, title, body, name):
+    """Alertmanager 템플릿(gitops/apps/kube-prometheus-stack.yaml)과 같은 모양으로 만든다."""
+    return "\n".join(x for x in (f"{EMOJI[level]} **{level} {title}**", *body, f"-# 경보 이름: {name}") if x)
+
+
 def rds_event(m):
     # SNS 로 오는 Event ID 는 ...USER_Events.html#RDS-EVENT-0088 같은 문서 링크다
     event_id = m["Event ID"].rsplit("#", 1)[-1]
@@ -55,28 +82,32 @@ def rds_event(m):
         return None
     if event_id in BOOT_EVENT_IDS and booting(m["Source ID"]):
         return None
-    return f"🚨 **RDS {m['Source ID']}** {event_id}\n{m['Event Message']}\n{m['Identifier Link']}"
+    db = f"DB {m['Source ID']}"
+    link = f"[RDS 콘솔 열기](<{m['Identifier Link']}>)"
+    if event_id not in RDS_EVENTS:
+        body = [f"**내용** {m['Event Message']}", "**할 일** 인프라 담당에게 이 알림을 전달하세요", link]
+        return render("[주의]", f"{db}: 확인이 필요합니다", body, event_id)
+    level, title, impact, todo = RDS_EVENTS[event_id]
+    body = [f"**영향** {impact}", f"**할 일** {todo}", link] if todo else [DONE]
+    return render(level, f"{db}: {title}", body, event_id)
 
 
-def fmt_value(metric, v):
-    if metric == "FreeStorageSpace":
-        return f"{v / 1024 ** 3:.1f}GiB"
-    if metric == "CPUUtilization":
-        return f"{v:.1f}%"
-    if metric == "DatabaseConnections":
-        return f"{v:.0f}개"
-    return f"{v:g}"
+FORMATS = {
+    "FreeStorageSpace": lambda v: f"{v / 1024 ** 3:.1f}GiB",
+    "CPUUtilization": lambda v: f"{v:.1f}%",
+    "DatabaseConnections": lambda v: f"{v:.0f}개",
+}
 
 
 def current(m):
-    """NewStateReason 의 '[1.8E10 (13/12/26 16:57:00)]' 에서 값과 KST 시각을 꺼낸다. 못 꺼내면 None."""
+    """NewStateReason 의 '[1.8E10 (13/12/26 16:57:00)]' 에서 값과 KST 시각을 꺼낸다. 뜻을 아는 지표가 아니면 None."""
     hit = re.search(r"\[([-+0-9.Ee]+) \((\d\d)/(\d\d)/(\d\d) (\d\d:\d\d):\d\d\)", m.get("NewStateReason", ""))
-    if not hit:
+    metric = (m.get("Trigger") or {}).get("MetricName", "")
+    if not hit or metric not in FORMATS:
         return None
     v, d, mo, y, hm = hit.groups()
     at = datetime.strptime(f"20{y}-{mo}-{d} {hm}", "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc).astimezone(KST)
-    metric = (m.get("Trigger") or {}).get("MetricName", "")
-    return f"지금 값 {fmt_value(metric, float(v))} ({at:%m-%d %H:%M} KST)"
+    return f"- 지금 값 {FORMATS[metric](float(v))} ({at:%m-%d %H:%M})"
 
 
 def alarm(m):
@@ -84,13 +115,15 @@ def alarm(m):
     # 데이터 없음: DB 나 클러스터가 꺼져 있다. OK 는 진짜 경보(ALARM)에서 풀렸을 때만 알린다
     if new == "INSUFFICIENT_DATA" or (new == "OK" and old != "ALARM"):
         return None
-    title = m.get("AlarmDescription") or m["AlarmName"]
-    head = f"🚨 **경보** {title}" if new == "ALARM" else f"✅ **회복** {title} 상태가 끝났다"
-    now = current(m)
-    lines = [head, now or m.get("NewStateReason", "")]
-    if m.get("AlarmDescription"):
-        lines.append(f"경보 이름: {m['AlarmName']}")
-    return "\n".join(x for x in lines if x)
+    # 설명은 Terraform 의 alarm_description 이다. 첫 줄이 "[등급] 제목", 나머지가 영향과 할 일이다
+    head, *guide = (m.get("AlarmDescription") or f"[주의] {m['AlarmName']}").strip().splitlines()
+    level, _, title = head.partition(" ")
+    if level not in EMOJI:
+        level, title = "[주의]", head
+    if new == "OK":
+        return render("[해결]", title, [DONE, current(m)], m["AlarmName"])
+    guide = guide or [f"**내용** {m.get('NewStateReason', '')}"]
+    return render(level, title, [*guide, current(m)], m["AlarmName"])
 
 
 SHAPES = (("Event ID", rds_event), ("AlarmName", alarm))

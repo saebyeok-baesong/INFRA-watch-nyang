@@ -7,7 +7,11 @@ resource "aws_sns_topic" "alertmanager_heartbeat" {
 # 20분 동안 게시가 없으면 울린다. 클러스터를 만든 뒤 Alertmanager 가 뜰 때까지도 이 안에 들어와야 한다
 resource "aws_cloudwatch_metric_alarm" "alertmanager_heartbeat" {
   alarm_name          = "${var.name}-alertmanager-heartbeat"
-  alarm_description   = "Alertmanager 가 20분 동안 생존 신호를 보내지 않았다. 클러스터 안 경보가 Discord 로 오지 않는 상태다. monitoring 네임스페이스의 Alertmanager, Prometheus Pod 를 확인한다"
+  alarm_description   = <<-EOT
+    [긴급] 모니터링: 클러스터 경보 시스템이 20분째 조용합니다
+    **영향** 매무새나 와치냥에 문제가 생겨도 Discord 알림이 오지 않습니다
+    **할 일** Argo CD 에서 monitoring 의 Alertmanager, Prometheus Pod 를 확인하세요
+  EOT
   namespace           = "AWS/SNS"
   metric_name         = "NumberOfMessagesPublished"
   dimensions          = { TopicName = aws_sns_topic.alertmanager_heartbeat.name }
