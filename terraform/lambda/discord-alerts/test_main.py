@@ -77,8 +77,9 @@ assert sent == [], sent
 recent = [(DAY, *STOPPED), (40, *STARTED), (1, "recovery", BOOT[0][1])]
 for eid, text in BOOT:
     main.handler(sns(rds(eid, text)), None)
-assert len(sent) == 3 and sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0006\nDB instance restarted"), sent
-assert "dbinstance:id=maemusae-ops" in sent[-1], "rds message keeps the console link"
+assert len(sent) == 3 and sent[-1].startswith("🟡 **[주의] DB maemusae-ops: 켜져 있던 DB 가 스스로 다시 시작했습니다**\n**영향** "), sent
+assert "dbinstance:id=maemusae-ops" in sent[-1] and sent[-1].endswith("-# 경보 이름: RDS-EVENT-0006"), sent[-1]
+assert sent[1] == "✅ **[해결] DB maemusae-ops: DB 복구가 끝났습니다**\n문제가 끝났습니다. 할 일은 없습니다.\n-# 경보 이름: RDS-EVENT-0021", sent[1]
 
 # 4. 최근 이벤트를 읽지 못하면 놓치지 않게 보낸다
 recent = None
@@ -90,7 +91,9 @@ assert "RDS-EVENT-0021" in sent[-1], sent[-1]
 
 # 5. 목록에 없는 RDS 이벤트(장애, 저장 공간 부족 등)는 그대로 보낸다
 main.handler(sns(rds("RDS-EVENT-0031", "DB instance put into incompatible-parameters state")), None)
-assert sent[-1].startswith("🚨 **RDS maemusae-ops** RDS-EVENT-0031"), sent[-1]
+assert sent[-1].startswith("🔴 **[긴급] DB maemusae-ops: DB 가 고장 상태입니다**"), sent[-1]
+main.handler(sns(rds("RDS-EVENT-0158", "Database instance is in a state that cannot be upgraded")), None)
+assert "확인이 필요합니다" in sent[-1] and "cannot be upgraded" in sent[-1], sent[-1]
 
 n = len(sent)
 # 6. DB 를 켜서 데이터 없음 -> OK 가 된 경보 세 개는 보내지 않는다 (2026-12-14 01:57 에 온 묶음)
@@ -107,8 +110,9 @@ assert len(sent) == n, sent[n:]
 # 8. 진짜 경보는 설명, 지금 값, KST 시각과 함께 보낸다
 main.handler(sns(cw("maemusae-ops-cpu", "ALARM", "OK",
                     "Threshold Crossed: 3 datapoints [92.345 (14/12/26 05:10:00), 90.0 (14/12/26 05:05:00)] were greater than the threshold (80.0).",
-                    "CPUUtilization", "maemusae-ops: CPU 80% 초과")), None)
-assert sent[-1] == "🚨 **경보** maemusae-ops: CPU 80% 초과\n지금 값 92.3% (12-14 14:10 KST)\n경보 이름: maemusae-ops-cpu", sent[-1]
+                    "CPUUtilization", "[주의] DB maemusae-ops: CPU 사용률이 80% 를 넘었습니다\n**영향** 느려질 수 있습니다\n**할 일** 쿼리를 확인하세요\n")), None)
+assert sent[-1] == ("🟡 **[주의] DB maemusae-ops: CPU 사용률이 80% 를 넘었습니다**\n**영향** 느려질 수 있습니다\n**할 일** 쿼리를 확인하세요\n"
+                    "- 지금 값 92.3% (12-14 14:10)\n-# 경보 이름: maemusae-ops-cpu"), sent[-1]
 
 main.handler(sns(cw("maemusae-ops-free-storage", "ALARM", "OK",
                     "Threshold Crossed: 3 datapoints [1.5E9 (14/12/26 05:10:00)] were less than the threshold (2.147483648E9).",
@@ -118,17 +122,21 @@ assert "지금 값 1.4GiB" in sent[-1], sent[-1]
 # 9. 경보에서 풀린 OK 는 회복으로 보낸다
 main.handler(sns(cw("maemusae-ops-cpu", "OK", "ALARM",
                     "Threshold Crossed: 1 datapoint [12.0 (14/12/26 05:30:00)] was not greater than the threshold (80.0).",
-                    "CPUUtilization", "maemusae-ops: CPU 80% 초과")), None)
-assert sent[-1].startswith("✅ **회복** maemusae-ops: CPU 80% 초과 상태가 끝났다\n지금 값 12.0% (12-14 14:30 KST)"), sent[-1]
+                    "CPUUtilization", "[주의] DB maemusae-ops: CPU 사용률이 80% 를 넘었습니다\n**영향** 느려질 수 있습니다\n**할 일** 쿼리를 확인하세요\n")), None)
+assert sent[-1] == ("✅ **[해결] DB maemusae-ops: CPU 사용률이 80% 를 넘었습니다**\n문제가 끝났습니다. 할 일은 없습니다.\n"
+                    "- 지금 값 12.0% (12-14 14:30)\n-# 경보 이름: maemusae-ops-cpu"), sent[-1]
 
-# 10. 값을 꺼내지 못하는 경보(외부 점검 등)는 원래 이유를 보낸다
-main.handler(sns(cw("maemusae-coretime-probe", "ALARM", "OK", "Threshold Crossed: no datapoints were received",
-                    "Healthy", "watchnyang.click 이 밖에서 열리지 않는다")), None)
-assert sent[-1] == "🚨 **경보** watchnyang.click 이 밖에서 열리지 않는다\nThreshold Crossed: no datapoints were received\n경보 이름: maemusae-coretime-probe", sent[-1]
+# 10. 뜻을 모르는 지표(외부 점검의 0, 1)는 값을 보내지 않는다
+main.handler(sns(cw("maemusae-coretime-probe", "ALARM", "OK",
+                    "Threshold Crossed: 2 datapoints [0.0 (15/12/26 05:12:00), 0.0 (15/12/26 05:07:00)] were less than the threshold (1.0).",
+                    "Healthy", "[긴급] 매무새: 밖에서 접속되지 않습니다\n**영향** 고객이 열지 못합니다")), None)
+assert sent[-1] == "🔴 **[긴급] 매무새: 밖에서 접속되지 않습니다**\n**영향** 고객이 열지 못합니다\n-# 경보 이름: maemusae-coretime-probe", sent[-1]
 
-# 11. 설명 없는 경보는 이름으로 보낸다
+# 11. 설명이 없거나 등급이 없는 경보도 보낸다
 main.handler(sns(json.dumps({"AlarmName": "maemusae-x", "NewStateValue": "ALARM", "NewStateReason": "Threshold Crossed"})), None)
-assert sent[-1] == "🚨 **경보** maemusae-x\nThreshold Crossed", sent[-1]
+assert sent[-1] == "🟡 **[주의] maemusae-x**\n**내용** Threshold Crossed\n-# 경보 이름: maemusae-x", sent[-1]
+main.handler(sns(cw("maemusae-y", "ALARM", "OK", "Threshold Crossed", desc="예전 설명")), None)
+assert sent[-1].startswith("🟡 **[주의] 예전 설명**\n**내용** Threshold Crossed"), sent[-1]
 
 # 12. 모양을 모르는 메시지(Budgets 등)는 그대로 보낸다
 main.handler(sns("plain text"), None)
