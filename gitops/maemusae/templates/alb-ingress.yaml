@@ -16,9 +16,9 @@ metadata:
     # 와치냥 Web 이 나올 때까지. 301 은 브라우저가 기억하므로 302
     alb.ingress.kubernetes.io/actions.to-maemusae: >-
       {"type": "redirect", "redirectConfig": {"host": "maemusae.watchnyang.click", "protocol": "HTTPS", "port": "443", "statusCode": "HTTP_302"}}
-    external-dns.alpha.kubernetes.io/ingress-hostname-source: annotation-only
+    external-dns.kubernetes.io/ingress-hostname-source: annotation-only
     {{- with .Values.alb.hostnames }}
-    external-dns.alpha.kubernetes.io/hostname: {{ . }}
+    external-dns.kubernetes.io/hostname: {{ . }}
     {{- end }}
 spec:
   ingressClassName: alb
