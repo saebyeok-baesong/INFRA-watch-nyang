@@ -13,6 +13,8 @@ data:
   FRONTEND_BASE_URL: https://maemusae.watchnyang.click
   SOCIAL_REDIRECT_BASE_URL: https://maemusae.watchnyang.click/api/auth
   API_DOCS_ENABLED: "false"
+  # uvicorn 이 읽는다. 여기서 온 요청만 X-Forwarded-For 를 접속자 IP 로 쓴다
+  FORWARDED_ALLOW_IPS: {{ join "," .Values.albSubnetCidrs }}
   MAIL_BACKEND: smtp
   MAIL_FROM: 매무새 <no-reply@watchnyang.click>
   MAIL_SMTP_HOST: email-smtp.ap-northeast-2.amazonaws.com
