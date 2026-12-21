@@ -435,3 +435,33 @@ run "rds_az_must_be_db_subnet" {
 
   expect_failures = [var.databases]
 }
+
+run "waf_counts_only" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for r in aws_wafv2_web_acl.alb.rule :
+      length(r.statement[0].managed_rule_group_statement) == 1 ? length(r.override_action[0].count) == 1 : length(r.action[0].count) == 1
+    ])
+    error_message = "로그로 정상 요청이 걸리는지 확인하기 전에는 WAF 가 요청을 막지 않는다"
+  }
+
+  assert {
+    condition     = length(aws_wafv2_web_acl.alb.default_action[0].allow) == 1 && length(aws_wafv2_web_acl.alb.rule) == 4
+    error_message = "관리형 규칙 그룹 3개와 IP 별 요청 수 규칙 1개. 걸리지 않은 요청은 통과한다"
+  }
+
+  assert {
+    condition = (
+      toset(flatten([for f in aws_wafv2_web_acl_logging_configuration.alb.redacted_fields : f.single_header[*].name])) == toset(["authorization", "cookie", "referer"]) &&
+      length(flatten([for f in aws_wafv2_web_acl_logging_configuration.alb.redacted_fields : f.query_string])) == 1
+    )
+    error_message = "WAF 로그에 토큰, 쿠키, 쿼리를 남기지 않는다"
+  }
+
+  assert {
+    condition     = startswith(aws_cloudwatch_log_group.waf.name, "aws-waf-logs-") && aws_cloudwatch_log_group.waf.retention_in_days == 14
+    error_message = "WAF 로그 그룹은 aws-waf-logs- 로 시작하고 14일 보관한다"
+  }
+}

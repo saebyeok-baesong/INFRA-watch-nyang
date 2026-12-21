@@ -64,6 +64,7 @@ terraform/
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |
 | §6 Budgets 50/70/100% | 10-base | `aws_budgets_budget.monthly` |
 | §6 Route53 영역 | 10-base | 변수 `route53_zone_id`. 비어 있으면 ExternalDNS 와 DKIM 레코드를 만들지 않는다 |
+| 문서에 없음. WAF 웹 ACL 과 로그 그룹(14일) | 10-base | `waf.tf` `aws_wafv2_web_acl.alb`. 기록만 한다. ALB 를 만들 때 Ingress annotation 으로 붙인다 |
 | §7 EKS 클러스터 역할, 노드 역할 | 20-eks | `modules/eks/main.tf` `aws_iam_role.cluster`, `aws_iam_role.node` (SSM `AmazonSSMManagedInstanceCore` 포함) |
 | §7 Pod Identity 역할 7개 (external-dns 는 영역이 있을 때) | 10-base | `envs/dev/10-base/iam.tf` `module.pod_identity`. 정책 문서는 `iam/policies/` |
 | §7 GitHub OIDC, Terraform apply 역할 | bootstrap | `module.github_oidc`, `module.plan_role`, `module.apply_role` |
@@ -417,7 +418,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | --- | --- |
 | `api` Deployment, Service, ServiceAccount | 8000. 서비스 계정 `api` 에 Pod Identity(`pod_identities.api`)가 붙어 S3 를 키 없이 쓴다 |
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
-| NetworkPolicy 2개(`api`, `web`) | `api` 는 Traefik, `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 Traefik 에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
+| NetworkPolicy 2개(`api`, `web`) | `api` 는 Traefik, ALB 가 놓일 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 Traefik 과 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
 | Ingress (traefik) | `/api` → api, `/` → web. `/metrics`, `/health`, `/docs` 는 밖에 열지 않는다 |
 | SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
