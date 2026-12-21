@@ -164,7 +164,7 @@ run "rds_wiring" {
   override_resource {
     target          = module.rds["ops"].aws_db_instance.this
     override_during = plan
-    values          = { arn = "arn:aws:rds:ap-northeast-2:123456789012:db:maemusae-ops", resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-ops" }] }
+    values          = { arn = "arn:aws:rds:ap-northeast-2:123456789012:db:watchnyang-ops", resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!watchnyang-ops" }] }
   }
 
   override_resource {
@@ -189,7 +189,7 @@ run "rds_wiring" {
   }
 
   assert {
-    condition     = aws_db_event_subscription.rds.source_type == "db-instance" && aws_db_event_subscription.rds.source_ids == toset(["maemusae-ops", "maemusae-service"])
+    condition     = aws_db_event_subscription.rds.source_type == "db-instance" && aws_db_event_subscription.rds.source_ids == toset(["watchnyang-ops", "maemusae-service"])
     error_message = "RDS 이벤트 구독은 DB 2개를 모두 받는다"
   }
 
@@ -242,7 +242,7 @@ run "private_prefixes" {
   override_resource {
     target          = module.rds["ops"].aws_db_instance.this
     override_during = plan
-    values          = { resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-ops" }] }
+    values          = { resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!watchnyang-ops" }] }
   }
 
   override_resource {

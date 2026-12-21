@@ -31,7 +31,7 @@ spec:
           image: {{ include "ops.image" . }}
           command: [python, -m, app.wait, --schema, --redis]
           env: &env
-            - { name: DATABASE_URL, value: "postgresql://worker_app@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            - { name: DATABASE_URL, value: "postgresql://worker_app@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
             # 배포 중에는 Pod 가 셋까지 뜬다. worker_app 의 연결 한도는 12 다
             - { name: DB_POOL_MAX, value: "4" }
           envFrom: &envFrom

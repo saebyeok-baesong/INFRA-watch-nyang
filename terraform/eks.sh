@@ -11,7 +11,7 @@ PLATFORM="$ENV_DIR/30-platform"
 NAME="${NAME:-maemusae}"
 REGION="${AWS_REGION:-ap-northeast-2}"
 # service, ops RDS 둘 다 코어타임에만 켠다. 클러스터가 없는 시간에는 두 DB 를 쓰는 앱도 없다
-DBS=("$NAME-service" "$NAME-ops")
+DBS=("$NAME-service" "watchnyang-ops")
 
 # 코어타임(KST). UP_AT 은 eks.yml 의 올리기 cron 과 같은 시각이어야 한다
 UP_AT="${UP_AT:-13:40}"
