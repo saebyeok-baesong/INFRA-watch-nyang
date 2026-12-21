@@ -50,6 +50,11 @@ output "certificate_arns" {
   value       = { for i, domain in local.certificate_domains : domain => aws_acm_certificate_validation.this[i].certificate_arn }
 }
 
+output "waf_web_acl_arn" {
+  description = "ALB Ingress 의 alb.ingress.kubernetes.io/wafv2-acl-arn 에 적을 값"
+  value       = aws_wafv2_web_acl.alb.arn
+}
+
 # 아래는 gitops values 와 다른 레포 CI 설정에 옮겨 적을 값이다
 output "nat_public_ip" {
   value = module.network.nat_public_ip
