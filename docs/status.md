@@ -32,7 +32,7 @@
 | `maemusae` | `maemusae`(api, web, account-purge CronJob), `maemusae-litellm` |
 | `watchnyang` | `ops`(통합 API, worker, 승인 봇, Redis, kube-bench, `ops-partitions` CronJob, 가드레일), `litellm` |
 | `default` | `root`(`gitops/apps/` 를 읽는 앱) |
-| `platform` | `kube-prometheus-stack`, `loki`, `alloy`, `alloy-logs`, `monitoring`, `traefik`, `reloader`, `argocd-admin` |
+| `platform` | `kube-prometheus-stack`, `loki`, `alloy`, `alloy-logs`, `monitoring`, `reloader`, `argocd-admin` |
 
 | `images.yaml` 줄 | 이미지 | 출처 |
 | --- | --- | --- |

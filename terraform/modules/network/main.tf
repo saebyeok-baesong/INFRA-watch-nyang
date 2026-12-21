@@ -117,7 +117,7 @@ resource "aws_vpc_endpoint" "s3" {
 }
 
 # EKS 노드 보안 그룹. 클러스터는 매일 새로 만들지만 RDS 가 이 그룹 ID 를 참조해야 해서 늘 켜 두는 층에 둔다.
-# kubernetes.io/cluster 태그를 달지 않는다. LB Controller 는 그 태그가 붙은 EKS 클러스터 보안 그룹에 NLB 규칙을 넣는다.
+# kubernetes.io/cluster 태그를 달지 않는다. LB Controller 는 그 태그가 붙은 EKS 클러스터 보안 그룹에 ALB 규칙을 넣는다.
 resource "aws_security_group" "node" {
   name        = "${var.name}-eks-node"
   description = "EKS nodes. Attached to every node group by the 20-eks layer"
@@ -131,15 +131,6 @@ resource "aws_vpc_security_group_ingress_rule" "node_self" {
   referenced_security_group_id = aws_security_group.node.id
   ip_protocol                  = "-1"
   description                  = "node to node"
-}
-
-resource "aws_vpc_security_group_ingress_rule" "node_from_public" {
-  security_group_id = aws_security_group.node.id
-  cidr_ipv4         = var.public_subnets[var.nlb_availability_zone]
-  ip_protocol       = "tcp"
-  from_port         = 0
-  to_port           = 65535
-  description       = "NLB health checks from the public subnet"
 }
 
 resource "aws_vpc_security_group_egress_rule" "node_all" {

@@ -10,7 +10,6 @@ variables {
   db_subnets      = { "ap-northeast-2a" = "10.50.100.0/24", "ap-northeast-2c" = "10.50.101.0/24" }
   rds_access      = { service = "app", ops = "ops" }
 
-  nlb_availability_zone = "ap-northeast-2a"
 }
 
 # route 는 계산 값이라 plan 에서는 알 수 없다. mock provider 로 apply 한다
@@ -45,11 +44,6 @@ run "always_on_network" {
   assert {
     condition     = keys(aws_route_table_association.public) == ["ap-northeast-2a", "ap-northeast-2c"] && alltrue([for a in aws_route_table_association.public : a.route_table_id == aws_route_table.public.id])
     error_message = "퍼블릭 서브넷 2a, 2c 는 인터넷 게이트웨이로 나가는 public 라우팅 테이블을 쓴다"
-  }
-
-  assert {
-    condition     = aws_vpc_security_group_ingress_rule.node_from_public.cidr_ipv4 == "10.50.200.0/24"
-    error_message = "노드는 NLB 가 있는 2a 퍼블릭 서브넷에서만 받는다. 2c 는 열지 않는다"
   }
 
   assert {

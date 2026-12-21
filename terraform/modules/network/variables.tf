@@ -23,11 +23,6 @@ variable "public_subnets" {
   }
 }
 
-variable "nlb_availability_zone" {
-  description = "Traefik 의 NLB 를 둔 AZ. 이 퍼블릭 서브넷만 노드에 접속할 수 있다. NLB 를 ALB 로 바꾸면 함께 지운다"
-  type        = string
-}
-
 variable "private_subnets" {
   description = "AZ => 프라이빗 서브넷 CIDR (노드). EKS 컨트롤 플레인이 AZ 2개를 요구한다"
   type        = map(string)

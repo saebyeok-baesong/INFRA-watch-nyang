@@ -115,7 +115,7 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 
 RDS 2대(service, ops)는 코어타임에만 켭니다. 클러스터가 없는 시간에는 DB 를 쓰는 앱도 없기 때문입니다. 코어타임 밖에 돌던 탈퇴 계정 정리(SERVICE `account-purge`, 03:00)는 클러스터 안 CronJob(`gitops/maemusae/templates/account-purge.yaml`, 평일 15:00)으로 옮겼습니다. `up`, `down` 은 DB 마다 지금 상태를 먼저 읽고 다를 때만 시작하거나 정지해서, 이미 켜져 있거나 꺼져 있으면 넘어갑니다. RDS 는 정지 7일 뒤 스스로 켜지는데, 그 이벤트(RDS-EVENT-0154)는 Discord 로 알리고 다음 `sweep` 이 다시 끕니다.
 
-`down` 은 층을 지우기 전에 클러스터 안부터 정리합니다. NLB 는 LB Controller 가, Route53 레코드는 ExternalDNS 가 만들어서, 두 컨트롤러가 살아 있을 때 Service 를 지워야 NLB 와 레코드도 지워집니다. 클러스터가 이미 없으면 30-platform state 의 Helm 릴리스만 비우고 20-eks 를 destroy 합니다.
+`down` 은 층을 지우기 전에 클러스터 안부터 정리합니다. ALB 는 LB Controller 가, Route53 레코드는 ExternalDNS 가 만들어서, 두 컨트롤러가 살아 있을 때 Ingress 와 Service 를 지워야 ALB 와 레코드도 지워집니다. 클러스터가 이미 없으면 30-platform state 의 Helm 릴리스만 비우고 20-eks 를 destroy 합니다.
 
 ## 접속
 
