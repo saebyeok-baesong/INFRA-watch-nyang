@@ -326,7 +326,8 @@ done
 
 | 리소스 | 하는 일 |
 | --- | --- |
-| `ops-migrate` Job | sync 마다 먼저 돌며 테이블과 테이블 권한을 만든다 |
+| `ops-migrate` Job | sync 마다 먼저 돌며 테이블, 테이블 권한, `inf_telemetry` 파티션을 만든다 |
+| `ops-partitions` CronJob | 매일 14:10 KST 에 `inf_telemetry` 파티션을 사흘 앞까지 만들고 30일 지난 것을 지운다. migrate 와 같은 소유자 계정이다 |
 | `ops-api` Deployment 1개, Service | 통합 API. ClusterIP 이고 밖으로 열지 않는다. monitoring, worker, 승인 봇, kube-bench, 매무새 api 만 부를 수 있다 |
 | `ops-worker` Deployment 2개 | 장애 분석, 일일 보고, 스캔 결과 수집, 빠진 이벤트 되살리기 |
 | `ops-approvals` Deployment 1개 | Discord 승인 봇 |
@@ -349,7 +350,19 @@ done
 | `SecurityIncidentOpen` | `security_incidents_open{severity=~"P1\|P2"}` > 0. 사건 등급은 `incident_severity` 라벨 | Discord |
 | `SecurityLoginFailureSurge` | `ingest_events_total{event_name="auth.login_failed"}` 5분 증가 > 50 | Discord |
 
-통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 매무새가 전송 코드를 배포하기 전에는 예외와 5xx 경보가 울리지 않고, 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
+통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
+
+매무새 api 는 로그, 트레이스, 지표도 OTLP 로 `http://ops-api.watchnyang.svc.cluster.local:8000/otlp` 에 보냅니다([SPEC contracts/service-otlp.md](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/contracts/service-otlp.md)).
+
+| 무엇 | 어디 |
+| --- | --- |
+| 주소, 주기, 표본, 로그 끄기 | `gitops/maemusae/templates/config.yaml` 의 `OTEL_*` |
+| 토큰 | ExternalSecret `ops-ingest` 가 같은 토큰으로 `OTEL_EXPORTER_OTLP_HEADERS` 를 만든다 |
+| 리소스 속성 | `api.yaml` 의 `OTEL_RESOURCE_ATTRIBUTES`. Pod 이름은 Downward API, `service.version` 은 이미지 digest 앞 12자 |
+| 저장 | 통합 API 가 `infra_incident.inf_telemetry` 에 쓴다. 받은 날 파티션, 30일 |
+| 지표 넘기기 | 통합 API 가 Prometheus OTLP 수신기(`enableOTLPReceiver`)로 보낸다. 리소스 속성 `namespace`, `container`, `pod` 를 라벨로 올리고(`promoteResourceAttributes`), 다시 보낸 지표를 받게 `outOfOrderTimeWindow: 2h` 를 둔다. `job` 은 `maemusae-api` 다 |
+| 로그 | 보안팀 확인 전이라 보내지 않는다. stdout 로그는 Alloy 가 Loki 로 보낸다 |
+| 트레이스 | DB 에만 둔다 |
 
 아직 없는 것은 다음과 같습니다.
 
