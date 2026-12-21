@@ -39,3 +39,43 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 512Mi }
+---
+# inf_telemetry 의 날짜 파티션을 3일 앞까지 만들고 30일 지난 것을 지운다. 지우기는 소유자만 해서 migrate 와 같은 계정을 쓴다
+# 손으로 한 번 돌리기: kubectl -n watchnyang create job --from=cronjob/ops-partitions ops-partitions-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ops-partitions
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  schedule: "10 14 * * *"
+  timeZone: Asia/Seoul
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels: { app: ops-partitions }
+        spec:
+          {{- include "ops.pod" . | nindent 10 }}
+          restartPolicy: Never
+          serviceAccountName: ops-migrate
+          containers:
+            - name: partitions
+              image: {{ include "ops.image" . }}
+              command: [python, -m, app.db, partitions]
+              env:
+                - { name: DATABASE_URL, value: "postgresql://watchnyang_owner@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+              envFrom:
+                - configMapRef: { name: ops-config }
+              securityContext:
+                {{- include "ops.container" . | nindent 16 }}
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }

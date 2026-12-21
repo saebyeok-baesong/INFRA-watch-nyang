@@ -23,6 +23,23 @@ data:
   LLM_PROVIDER: openai
   LLM_BASE_URL: http://litellm:4000
   OPS_INGEST_URL: http://ops-api.watchnyang.svc.cluster.local:8000
+  # OTel SDK(SPEC contracts/service-otlp.md). 토큰 헤더는 secrets.yaml ops-ingest, 리소스 속성은 api.yaml
+  OTEL_SERVICE_NAME: maemusae-api
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://ops-api.watchnyang.svc.cluster.local:8000/otlp
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_TIMEOUT: "2000"
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  # 보안팀이 마스킹 규칙을 확인하면 otlp 로 바꾼다
+  OTEL_LOGS_EXPORTER: none
+  OTEL_BLRP_SCHEDULE_DELAY: "1000"
+  OTEL_BSP_SCHEDULE_DELAY: "5000"
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_BLRP_MAX_QUEUE_SIZE: "2048"
+  OTEL_BSP_MAX_QUEUE_SIZE: "2048"
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
+  OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: /health,/health/ready,/metrics
 
   # S3. 키와 엔드포인트를 비워 Pod Identity(maemusae/api)로 접근한다 (SERVICE #2 가 머지돼야 동작)
   STORAGE_BACKEND: s3
