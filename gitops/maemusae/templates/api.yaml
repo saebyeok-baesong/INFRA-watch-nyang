@@ -45,6 +45,11 @@ spec:
             - secretRef: { name: smtp }
             - secretRef: { name: db }
             - secretRef: { name: ops-ingest }
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME),k8s.namespace.name={{ .Release.Namespace }},k8s.container.name=api,k8s.cluster.name=maemusae,deployment.environment.name=development,service.version={{ .Values.api | splitList "@sha256:" | last | trunc 12 }}"
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
             periodSeconds: 10
