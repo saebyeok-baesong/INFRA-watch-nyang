@@ -97,7 +97,7 @@ data:
               "metricName": "CPUUtilization",
               "dimensions": {
                 "DBInstanceIdentifier": [
-                  "maemusae-ops"
+                  "watchnyang-ops"
                 ]
               },
               "statistic": "Average",
@@ -108,7 +108,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-ops"
+              "label": "watchnyang-ops"
             }
           ]
         },
@@ -188,7 +188,7 @@ data:
               "metricName": "DatabaseConnections",
               "dimensions": {
                 "DBInstanceIdentifier": [
-                  "maemusae-ops"
+                  "watchnyang-ops"
                 ]
               },
               "statistic": "Average",
@@ -199,7 +199,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-ops"
+              "label": "watchnyang-ops"
             }
           ]
         },
@@ -279,7 +279,7 @@ data:
               "metricName": "FreeStorageSpace",
               "dimensions": {
                 "DBInstanceIdentifier": [
-                  "maemusae-ops"
+                  "watchnyang-ops"
                 ]
               },
               "statistic": "Average",
@@ -290,7 +290,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-ops"
+              "label": "watchnyang-ops"
             }
           ]
         },

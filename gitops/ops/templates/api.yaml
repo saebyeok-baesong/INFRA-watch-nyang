@@ -29,7 +29,7 @@ spec:
           image: {{ include "ops.image" . }}
           command: [python, -m, app.wait, --schema]
           env: &env
-            - { name: DATABASE_URL, value: "postgresql://ingest_app@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            - { name: DATABASE_URL, value: "postgresql://ingest_app@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
             # 배포 중에는 새 Pod 와 옛 Pod 가 함께 떠서 두 배가 된다. ingest_app 의 연결 한도는 16 이다(terraform/sql/ops-db-roles.sql)
             - { name: DB_POOL_MAX, value: "8" }
           envFrom: &envFrom

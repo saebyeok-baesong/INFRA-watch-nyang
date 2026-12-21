@@ -20,7 +20,7 @@
 | 노드 `ops` | 와치냥(OPS, Redis, LiteLLM, 가드레일). 2c, t4g.large |
 | 노드 `platform` | 관측 스택과 플랫폼 도구. 2c, t4g.large |
 | RDS `maemusae-service` | 매무새. 2a, db.t4g.micro |
-| RDS `maemusae-ops` | 와치냥(`watchnyang`, `litellm` DB). 2c, db.t4g.micro |
+| RDS `watchnyang-ops` | 와치냥(`watchnyang`, `litellm` DB). 2c, db.t4g.micro |
 | 도메인 | 매무새 `maemusae.watchnyang.click`. `watchnyang.click` 은 와치냥 Web 자리로 비어 있다 |
 
 `eks.sh` 가 평일마다 클러스터와 RDS 2대를 올리고 내립니다. EventBridge 가 08:30, 13:30 UTC 에 정리를 부릅니다.

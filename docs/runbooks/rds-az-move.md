@@ -19,7 +19,7 @@
 ## 1. 켜고 스냅숏 (10분)
 
 ```bash
-export AWS_REGION=ap-northeast-2 DB=maemusae-ops TARGET_AZ=ap-northeast-2c
+export AWS_REGION=ap-northeast-2 DB=watchnyang-ops TARGET_AZ=ap-northeast-2c
 
 aws rds start-db-instance --db-instance-identifier "$DB" || true   # 이미 켜져 있으면 실패해도 된다
 aws rds wait db-instance-available --db-instance-identifier "$DB"
