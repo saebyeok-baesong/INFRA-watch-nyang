@@ -148,7 +148,7 @@ aws eks update-kubeconfig --name maemusae --region ap-northeast-2 --profile <내
 kubectl -n watchnyang port-forward svc/ops-api 18000:8000
 ```
 
-`/livez`, `/readyz` 말고는 호출하는 프로그램마다 정한 토큰이 있어야 합니다(OPS `app/auth.py`). 풀스택은 장애 조회(`GET /api/v1/incidents/{id}`)만 되는 `FULLSTACK_TOKEN`(Secrets Manager `watchnyang/ops`)을 `Authorization: Bearer` 로 보냅니다. 컨트롤 플레인은 허용한 IP 에서만 받습니다. 다른 곳에서는 시간 초과가 납니다. 401(`provide credentials`)은 IP 는 통과했지만 위 변수에 내 IAM 주체가 없다는 뜻입니다.
+`/livez`, `/readyz` 말고는 호출하는 프로그램마다 정한 토큰이 있어야 합니다(OPS `app/auth.py`). 풀스택은 읽기(장애 목록, 장애 한 건, 일일 보고)만 되는 `FULLSTACK_TOKEN`(Secrets Manager `watchnyang/ops`)을 `Authorization: Bearer` 로 보냅니다. 컨트롤 플레인은 허용한 IP 에서만 받습니다. 다른 곳에서는 시간 초과가 납니다. 401(`provide credentials`)은 IP 는 통과했지만 위 변수에 내 IAM 주체가 없다는 뜻입니다.
 
 ## 로컬 검사
 
