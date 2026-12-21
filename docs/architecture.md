@@ -417,7 +417,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | --- | --- |
 | `api` Deployment, Service, ServiceAccount | 8000. 서비스 계정 `api` 에 Pod Identity(`pod_identities.api`)가 붙어 S3 를 키 없이 쓴다 |
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
-| NetworkPolicy 2개(`api`, `web`) | `api` 는 Traefik, `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 Traefik 에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
+| NetworkPolicy 2개(`api`, `web`) | `api` 는 Traefik, ALB 가 놓일 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 Traefik 과 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
 | Ingress (traefik) | `/api` → api, `/` → web. `/metrics`, `/health`, `/docs` 는 밖에 열지 않는다 |
 | SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |

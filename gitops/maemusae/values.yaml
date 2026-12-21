@@ -1,0 +1,5 @@
+# ALB 가 놓이는 퍼블릭 서브넷 2a, 2c. terraform 10-base 의 public_subnets 와 같아야 한다
+# api 가 X-Forwarded-For 를 믿는 대역이자 api, web 이 연결을 받는 대역이다
+albSubnetCidrs:
+  - 10.50.200.0/24
+  - 10.50.201.0/24
