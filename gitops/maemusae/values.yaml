@@ -3,3 +3,12 @@
 albSubnetCidrs:
   - 10.50.200.0/24
   - 10.50.201.0/24
+
+# ALB 정문. 10-base output certificate_arns(watchnyang.click, maemusae.watchnyang.click 순서)와 waf_web_acl_arn
+alb:
+  certificateArns:
+    - arn:aws:acm:ap-northeast-2:646170419715:certificate/4b56833c-e8ab-49fa-8fd9-7741db2c50bc
+    - arn:aws:acm:ap-northeast-2:646170419715:certificate/322b25b8-d71e-429d-b515-e79cf23f9f7b
+  wafAclArn: arn:aws:wafv2:ap-northeast-2:646170419715:regional/webacl/maemusae-alb/910a6e51-c6aa-4848-be92-0054a3639fec
+  # 비우면 DNS 레코드를 만들지 않는다. 채우면 ExternalDNS 가 이 이름을 ALB 로 돌린다
+  hostnames: ""

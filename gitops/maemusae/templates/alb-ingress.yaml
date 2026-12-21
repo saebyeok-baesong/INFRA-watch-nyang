@@ -1,0 +1,42 @@
+# 레코드는 alb.hostnames 로만 만든다. 규칙의 watchnyang.click 으로 레코드가 생기면 Traefik NLB 의 레코드와 다툰다
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: maemusae-alb
+  annotations:
+    alb.ingress.kubernetes.io/load-balancer-name: maemusae
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/subnets: maemusae-public-ap-northeast-2a,maemusae-public-ap-northeast-2c
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/certificate-arn: {{ join "," .Values.alb.certificateArns }}
+    alb.ingress.kubernetes.io/wafv2-acl-arn: {{ .Values.alb.wafAclArn }}
+    # 와치냥 Web 이 나올 때까지. 301 은 브라우저가 기억하므로 302
+    alb.ingress.kubernetes.io/actions.to-maemusae: >-
+      {"type": "redirect", "redirectConfig": {"host": "maemusae.watchnyang.click", "protocol": "HTTPS", "port": "443", "statusCode": "HTTP_302"}}
+    external-dns.alpha.kubernetes.io/ingress-hostname-source: annotation-only
+    {{- with .Values.alb.hostnames }}
+    external-dns.alpha.kubernetes.io/hostname: {{ . }}
+    {{- end }}
+spec:
+  ingressClassName: alb
+  rules:
+    - host: watchnyang.click
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: to-maemusae, port: { name: use-annotation } }
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: api, port: { name: http } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { name: http } }
