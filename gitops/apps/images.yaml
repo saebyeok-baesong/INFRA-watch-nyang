@@ -3,7 +3,7 @@
 
 web: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/web@sha256:f3611e38d2818c46b9cd478a42c0202b8ab3f8bb367ddd2b9ef08c5cfaff584f
 
-api: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/api@sha256:6d5c003f6908fec3b33e3de2f04ce56aa31b4863fdf853f5a886e6294fb50b04
+api: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/api@sha256:fd8ba3853df0760472cbf1e9fe7e53f5961f311db30e9775bd1711bd82e90f12
 
 ops: 646170419715.dkr.ecr.ap-northeast-2.amazonaws.com/ops@sha256:1520084d98939242acc88be8e52bcec4ba2d6b97a5d9e06312b2776ef57f7726
 
