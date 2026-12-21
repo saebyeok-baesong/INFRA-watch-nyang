@@ -32,8 +32,8 @@ export TF_VAR_admin_principal_arns="$(gh variable get EKS_ADMIN_PRINCIPAL_ARNS)"
 ```sh
 test "$TF_VAR_aws_account_id" = "$(gh variable get AWS_ACCOUNT_ID)" && echo "계정 맞음"      # 계정 맞음
 gh pr view 64 --json state -q .state                                                          # MERGED
-for s in watchnyang/ops watchnyang/alertmanager-token maemusae/github-rollback-app maemusae/litellm; do
-  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 네 번
+for s in watchnyang/ops watchnyang/alertmanager-token watchnyang/maemusae-ingest-token maemusae/github-rollback-app maemusae/litellm; do
+  aws secretsmanager describe-secret --secret-id "$s" --query 'VersionIdsToStages!=null'      # true 다섯 번
 done
 aws cloudwatch describe-alarms --alarm-names maemusae-alertmanager-heartbeat \
   --query 'MetricAlarms[0].ActionsEnabled'                                                    # false
@@ -155,7 +155,7 @@ kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0 -c 
 
 ## 6. 롤백 한 번 해 보기
 
-롤백 App 이 실제로 merge 하는지는 아직 확인하지 못했습니다. web 을 예전 이미지로 바꾼 뒤 봇이 지금 이미지로 되돌리게 합니다. 끝나면 지금과 같은 상태가 됩니다. 시험하는 동안 매무새 화면은 잠시 12월 8일 버전입니다. 팀에 먼저 알립니다.
+2026-12-14 에 롤백 App(`watchnyang-rollback`)이 되돌림 PR #81 을 직접 열고 merge 한 것을 확인했습니다. 새 환경에서 다시 확인할 때 아래대로 합니다. web 을 예전 이미지로 바꾼 뒤 봇이 지금 이미지로 되돌리게 합니다. 끝나면 지금과 같은 상태가 됩니다. 시험하는 동안 매무새 화면은 잠시 12월 8일 버전입니다. 팀에 먼저 알립니다.
 
 - [ ] web 을 예전 이미지로 바꾸는 PR 을 만들고 merge 합니다.
 

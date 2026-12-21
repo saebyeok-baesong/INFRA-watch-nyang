@@ -1,4 +1,4 @@
-# 통합 API. watchnyang DB 의 incident, security 스키마에 쓰는 것은 이것뿐이다. 밖으로 열지 않는다
+# 통합 API. watchnyang DB 의 infra_incident, security 스키마에 쓰는 것은 이것뿐이다. 밖으로 열지 않는다
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -29,7 +29,7 @@ spec:
           image: {{ include "ops.image" . }}
           command: [python, -m, app.wait, --schema]
           env: &env
-            - { name: DATABASE_URL, value: "postgresql://ingest_app@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            - { name: DATABASE_URL, value: "postgresql://ingest_app@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
             # 배포 중에는 새 Pod 와 옛 Pod 가 함께 떠서 두 배가 된다. ingest_app 의 연결 한도는 16 이다(terraform/sql/ops-db-roles.sql)
             - { name: DB_POOL_MAX, value: "8" }
           envFrom: &envFrom
@@ -69,7 +69,7 @@ spec:
   ports:
     - { name: http, port: 8000, targetPort: http }
 ---
-# Alertmanager 와 Alloy(monitoring), worker, 승인 봇, kube-bench 만 부른다
+# Alertmanager 와 Alloy(monitoring), worker, 승인 봇, kube-bench, 매무새 api 만 부른다
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -85,5 +85,9 @@ spec:
         - podSelector:
             matchExpressions:
               - { key: app, operator: In, values: [ops-worker, ops-approvals, kube-bench] }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: maemusae }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: api }
       ports:
         - { port: 8000 }

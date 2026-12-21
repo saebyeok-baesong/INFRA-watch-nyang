@@ -77,12 +77,13 @@ variable "rds_availability_zone" {
 
 variable "databases" {
   description = <<-EOT
-    RDS PostgreSQL 인스턴스. 키가 식별자 접미사와 DB 이름이 된다. ops 안의 watchnyang, litellm DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
+    RDS PostgreSQL 인스턴스. 키가 DB 이름이 되고, identifier 가 없으면 식별자 접미사도 된다. ops 안의 watchnyang, litellm DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
     node_group 은 이 RDS 에 접속할 수 있는 유일한 노드그룹이다(RDS 마다 보안 그룹을 따로 둔다).
     availability_zone 을 바꾸면 인스턴스를 새로 만든다. 이미 있는 RDS 는 docs/runbooks/rds-az-move.md 대로 먼저 옮긴 뒤 바꾼다.
   EOT
   type = map(object({
     node_group        = string
+    identifier        = optional(string)
     availability_zone = optional(string)
     instance_class    = optional(string, "db.t4g.micro")
     allocated_storage = optional(number, 20)
@@ -92,7 +93,7 @@ variable "databases" {
     # 서비스(Data Plane). 매무새 api, migrate, account-purge 가 app 노드에서 접속한다
     service = { node_group = "app" }
     # 와치냥(Control Plane). ops 노드와 같은 2c 에 둬 매무새 쪽 AZ 가 멈춰도 와치냥이 DB 를 쓴다
-    ops = { node_group = "ops", availability_zone = "ap-northeast-2c" }
+    ops = { node_group = "ops", availability_zone = "ap-northeast-2c", identifier = "watchnyang-ops" }
   }
 
   validation {
@@ -211,8 +212,8 @@ variable "llm_secrets" {
 variable "ops_secrets" {
   description = "OPS 프로그램끼리 쓰는 토큰 비밀 이름. 값은 사람이 넣는다(docs/architecture.md \"gitops OPS\")"
   type        = list(string)
-  # alertmanager-token 은 monitoring 도 읽어서 따로 둔다
-  default = ["watchnyang/ops", "watchnyang/alertmanager-token"]
+  # alertmanager-token 은 monitoring 이, maemusae-ingest-token 은 매무새 api 가 함께 읽어서 따로 둔다
+  default = ["watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token"]
 }
 
 variable "security_scan_repositories" {

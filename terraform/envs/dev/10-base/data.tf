@@ -7,7 +7,7 @@ module "rds" {
   source   = "../../../modules/rds"
   for_each = var.databases
 
-  identifier         = "${var.name}-${each.key}"
+  identifier         = coalesce(each.value.identifier, "${var.name}-${each.key}")
   db_name            = each.key
   engine_version     = each.value.engine_version
   instance_class     = each.value.instance_class

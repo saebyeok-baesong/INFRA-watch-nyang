@@ -164,7 +164,7 @@ run "rds_wiring" {
   override_resource {
     target          = module.rds["ops"].aws_db_instance.this
     override_during = plan
-    values          = { arn = "arn:aws:rds:ap-northeast-2:123456789012:db:maemusae-ops", resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-ops" }] }
+    values          = { arn = "arn:aws:rds:ap-northeast-2:123456789012:db:watchnyang-ops", resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!watchnyang-ops" }] }
   }
 
   override_resource {
@@ -189,7 +189,7 @@ run "rds_wiring" {
   }
 
   assert {
-    condition     = aws_db_event_subscription.rds.source_type == "db-instance" && aws_db_event_subscription.rds.source_ids == toset(["maemusae-ops", "maemusae-service"])
+    condition     = aws_db_event_subscription.rds.source_type == "db-instance" && aws_db_event_subscription.rds.source_ids == toset(["watchnyang-ops", "maemusae-service"])
     error_message = "RDS 이벤트 구독은 DB 2개를 모두 받는다"
   }
 
@@ -242,7 +242,7 @@ run "private_prefixes" {
   override_resource {
     target          = module.rds["ops"].aws_db_instance.this
     override_during = plan
-    values          = { resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!maemusae-ops" }] }
+    values          = { resource_id = "db-OPS", master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:rds!watchnyang-ops" }] }
   }
 
   override_resource {
@@ -253,11 +253,12 @@ run "private_prefixes" {
 
   assert {
     condition = (
-      !strcontains(aws_iam_role_policy.secret_reader["maemusae"].policy, ":secret:watchnyang/") &&
+      length(regexall(":secret:watchnyang/", aws_iam_role_policy.secret_reader["maemusae"].policy)) == 1 &&
+      strcontains(aws_iam_role_policy.secret_reader["maemusae"].policy, ":secret:watchnyang/maemusae-ingest-token-??????") &&
       !anytrue([for n in ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/", "rds!"] : strcontains(aws_iam_role_policy.secret_reader["watchnyang"].policy, ":secret:${n}")]) &&
       !anytrue([for k in ["maemusae", "watchnyang", "platform"] : strcontains(aws_iam_role_policy.secret_reader[k].policy, "/*")])
     )
-    error_message = "매무새 역할은 와치냥 비밀을, 와치냥 역할은 매무새 비밀과 DB 비밀번호를 읽지 못한다"
+    error_message = "매무새 역할은 통합 API 로 보내는 토큰 말고는 와치냥 비밀을, 와치냥 역할은 매무새 비밀과 DB 비밀번호를 읽지 못한다"
   }
 
   assert {

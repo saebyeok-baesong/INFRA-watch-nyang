@@ -25,7 +25,6 @@ spec:
             use_thanos_objstore: true
             bucketNames:
               chunks: maemusae-private-646170419715
-              ruler: maemusae-private-646170419715
             object_store:
               type: s3
               storage_prefix: loki
@@ -52,21 +51,12 @@ spec:
               # WAL 은 emptyDir 이라 남지 않는다. 내려갈 때 청크를 S3 로 올린다
               flush_on_shutdown: true
           # 보존 기간은 버킷 수명 주기(loki/ 14일)가 정한다. compactor retention 은 쓰지 않는다
-          rulerConfig:
-            alertmanager_url: http://kube-prometheus-stack-alertmanager.monitoring.svc:9093
-            # use_thanos_objstore 이면 쓰이지 않는다. 비워 두면 차트가 버킷 루트를 가리키는 s3 설정을 넣는다
-            storage:
-              type: local
-          structuredConfig:
-            # 규칙은 S3 가 아니라 sidecar 가 ConfigMap(label loki_rule) 에서 받아 둔 파일을 읽는다
-            ruler_storage:
-              backend: local
-              local:
-                directory: /rules
-        # 테넌트(auth_enabled false 이면 fake) 디렉터리에 규칙 파일을 둔다
+        # 경보는 Prometheus 규칙만 쓴다(gitops/monitoring/alert-rules.yaml)
+        ruler:
+          enabled: false
         sidecar:
           rules:
-            folder: /rules/fake
+            enabled: false
         serviceAccount:
           # Pod Identity 연결 대상(10-base iam.tf). 이름이 바뀌면 S3 접근이 끊긴다
           name: loki

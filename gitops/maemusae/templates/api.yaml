@@ -44,6 +44,7 @@ spec:
             - secretRef: { name: openai, optional: true }
             - secretRef: { name: smtp }
             - secretRef: { name: db }
+            - secretRef: { name: ops-ingest }
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
             periodSeconds: 10

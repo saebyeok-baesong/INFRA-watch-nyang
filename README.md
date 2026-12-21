@@ -14,7 +14,7 @@ WatchNyang EKS 환경의 인프라와 배포 정의입니다. Argo CD는 이 레
 | `gitops/security/` | 보안 정책, kube-bench, NetworkPolicy (아직 없음) | security |
 | `iam/policies/` | Terraform 이 읽는 IAM 정책 문서 | security, infra |
 
-층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
+층마다 state 가 따로라서 `20-eks` 와 `30-platform` 만 매일 만들고 지웁니다. 두 층은 `terraform_remote_state` 로 `10-base` 를, `30-platform` 은 `20-eks` 도 읽습니다. 자원 정리 문서의 항목이 어느 파일에 있는지, 문서와 다른 점은 [docs/architecture.md](docs/architecture.md)에 있습니다. 개발 현황, 앞으로 할 일, 결정 기록을 포함한 문서 목록은 [docs/README.md](docs/README.md)에 있습니다. 레포 구조를 정한 배경은 [SPEC adr/0001](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/adr/0001-repo-structure.md)을 보세요.
 
 ## 처음 적용하기
 
@@ -111,7 +111,7 @@ GitHub App 은 두 개로 나눕니다. 하나는 CI 가 이미지 태그 PR 을
 | `eks.sh leftovers` | `Layer=eks` 태그(NAT Gateway 포함), LB Controller 태그, VPC CNI ENI 가 남았는지 확인 |
 | `eks.sh connect <대상>` | 아래 "접속" |
 
-코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다.
+코어타임은 평일 13:40 부터 17:30 까지(KST)입니다. `UP_AT`, `CORE_END` 환경 변수로 바꿉니다. 저장소 변수 `EKS_HOLD_UNTIL` 에 `2026-11-24T21:00` 처럼 오늘 날짜와 시각을 넣으면 그날만 `HOLD_MAX`(기본 22:00)까지 늘어납니다. 여러 날 계속 띄워 두려면 저장소 변수 `EKS_ALWAYS_ON` 에 끝낼 KST 시각을 `2026-12-30T00:00` 처럼 넣습니다. 그 시각 전까지 스케줄과 EventBridge 의 `sweep` 이 건너뛰고, 시각이 지나면 다음 `sweep` 이 코어타임 밖이면 내립니다. 끝을 정하지 않으려면 `true` 를 넣지만, 비용이 계속 나가므로 시각을 권합니다. 값을 읽지 못하면 평소처럼 정리합니다. 손으로 `down` 을 고르면 그대로 내려갑니다. 계속 띄우면 시간당 약 0.5 달러(EKS, 노드 3대, NAT, RDS 2대, NLB, 공인 IPv4)가 나갑니다.
 
 RDS 2대(service, ops)는 코어타임에만 켭니다. 클러스터가 없는 시간에는 DB 를 쓰는 앱도 없기 때문입니다. 코어타임 밖에 돌던 탈퇴 계정 정리(SERVICE `account-purge`, 03:00)는 클러스터 안 CronJob(`gitops/maemusae/templates/account-purge.yaml`, 평일 15:00)으로 옮겼습니다. `up`, `down` 은 DB 마다 지금 상태를 먼저 읽고 다를 때만 시작하거나 정지해서, 이미 켜져 있거나 꺼져 있으면 넘어갑니다. RDS 는 정지 7일 뒤 스스로 켜지는데, 그 이벤트(RDS-EVENT-0154)는 Discord 로 알리고 다음 `sweep` 이 다시 끕니다.
 

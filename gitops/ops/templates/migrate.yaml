@@ -31,7 +31,7 @@ spec:
           image: {{ include "ops.image" . }}
           command: [python, -m, app.db]
           env:
-            - { name: DATABASE_URL, value: "postgresql://watchnyang_owner@maemusae-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
+            - { name: DATABASE_URL, value: "postgresql://watchnyang_owner@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang" }
           envFrom:
             - configMapRef: { name: ops-config }
           securityContext:

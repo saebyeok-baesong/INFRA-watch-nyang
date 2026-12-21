@@ -17,8 +17,8 @@ locals {
 locals {
   # 서비스 => 읽을 수 있는 비밀. 이름이 maemusae/ 로 시작해도 와치냥과 플랫폼 것이 섞여 있어 하나씩 적는다
   service_secrets = {
-    maemusae   = ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/maemusae/llm-key"]
-    watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "watchnyang/ops", "watchnyang/alertmanager-token", "maemusae/discord", "maemusae/github-rollback-app"]
+    maemusae   = ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/maemusae/llm-key", "watchnyang/maemusae-ingest-token"]
+    watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token", "maemusae/discord", "maemusae/github-rollback-app"]
     platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook", "watchnyang/alertmanager-token"]
   }
 }

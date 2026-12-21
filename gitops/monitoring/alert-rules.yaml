@@ -1,39 +1,4 @@
 # 경보 규칙. 이름과 라벨은 OPS docs/alerting.md 의 계약을 따른다. KubePodCrashLooping 은 kube-prometheus-stack 기본 규칙을 쓴다
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: loki-rules-maemusae
-  labels:
-    # Loki sidecar 가 이 라벨의 ConfigMap 을 /rules/fake 로 받는다(gitops/apps/loki.yaml)
-    loki_rule: "true"
-data:
-  maemusae-api.yaml: |
-    groups:
-      - name: maemusae-api
-        rules:
-          - alert: MaemusaeUnhandledException
-            expr: |
-              sum by (namespace, container) (
-                count_over_time({namespace="maemusae", container="api"} | json | logger="app.error" [5m])
-              ) > 0
-            labels:
-              severity: critical
-              app: api
-            annotations:
-              summary: "api에서 처리하지 못한 예외가 5분 동안 {{ $value }}건 났습니다"
-          - alert: MaemusaeHighErrorRate
-            expr: |
-              sum by (namespace, container) (count_over_time({namespace="maemusae", container="api"} | json | logger="app.access" | status >= 500 [5m]))
-              /
-              sum by (namespace, container) (count_over_time({namespace="maemusae", container="api"} | json | logger="app.access" [5m]))
-              > 0.05
-            for: 2m
-            labels:
-              severity: warning
-              app: api
-            annotations:
-              summary: "api 5xx 비율이 5분 동안 {{ $value | humanizePercentage }}입니다"
----
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -45,6 +10,32 @@ spec:
   groups:
     - name: maemusae
       rules:
+        # 매무새 api 가 통합 API 로 보낸 이벤트와 1분 요약을 통합 API 가 센다. 지표의 namespace 는 watchnyang 이라 라벨을 여기서 붙인다
+        - alert: MaemusaeUnhandledException
+          expr: sum by (service) (increase(ingest_events_total{job="ops-api", service="maemusae-api", event_name="app.exception.unhandled"}[5m])) > 0
+          labels: { severity: critical, namespace: maemusae, app: api, container: api }
+          annotations:
+            summary: "api에서 처리하지 못한 예외가 5분 동안 {{ $value | printf \"%.0f\" }}건 났습니다"
+            impact: "일부 고객 요청이 오류로 끝났습니다"
+            action: "곧 오는 AI 분석 결과를 보고 수정이나 롤백을 정하세요"
+        - alert: MaemusaeHighErrorRate
+          expr: |
+            sum by (service) (increase(service_http_server_errors_total{job="ops-api", service="maemusae-api"}[5m]))
+            / sum by (service) (increase(service_http_requests_total{job="ops-api", service="maemusae-api"}[5m]))
+            > 0.05
+          for: 2m
+          labels: { severity: warning, namespace: maemusae, app: api, container: api }
+          annotations:
+            summary: "api 5xx 비율이 5분 동안 {{ $value | humanizePercentage }}입니다"
+            impact: "고객 요청 일부가 실패하고 있습니다"
+            action: "곧 오는 AI 분석 결과를 보고 수정이나 롤백을 정하세요"
+        - alert: MaemusaeSummaryMissing
+          expr: time() - max by (service) (service_http_summary_received_timestamp_seconds{job="ops-api", service="maemusae-api"}) > 300
+          labels: { severity: warning, namespace: maemusae, app: api, container: api }
+          annotations:
+            summary: "상태 보고(1분 요약)가 {{ $value | humanizeDuration }}째 오지 않습니다"
+            impact: "매무새는 동작할 수 있지만 오류 경보가 울리지 않습니다"
+            action: "매무새 접속을 확인하세요. 접속되면 api 로그에서 통합 API 전송 실패를 확인하세요"
         - alert: KubePodOOMKilled
           expr: |
             increase(kube_pod_container_status_restarts_total{namespace="maemusae"}[10m]) > 0
@@ -54,6 +45,8 @@ spec:
             severity: warning
           annotations:
             summary: "{{ $labels.container }} 컨테이너가 메모리 한도를 넘어 종료됐습니다"
+            impact: "재시작하는 동안 요청이 끊겼을 수 있습니다"
+            action: "곧 오는 AI 분석 결과를 보세요. 반복되면 메모리 한도를 늘리세요"
         # 탐침은 Alloy 가 job api-ready 로 보낸다. for 를 group_wait(30s)보다 짧게 두어야 예외, 5xx 알림을 inhibit 한다
         - alert: MaemusaeApiNotReady
           expr: probe_success{job="api-ready", namespace="maemusae"} == 0
@@ -63,6 +56,8 @@ spec:
             severity: critical
           annotations:
             summary: "api 준비 상태 확인(/health/ready)이 실패합니다. DB 연결을 확인하세요"
+            impact: "고객이 로그인과 저장을 하지 못할 수 있습니다"
+            action: "RDS maemusae-service 가 켜져 있는지 먼저 확인하세요"
         # Service 뒤에 준비된 Pod 가 없다. kube-state-metrics 가 endpoints 를 수집하지 않아 Deployment 로 본다(api, web 은 Deployment 하나가 Service 하나)
         - alert: MaemusaeNoAvailableReplicas
           expr: |
@@ -75,7 +70,9 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "{{ $labels.deployment }} 의 준비된 Pod 가 없습니다"
+            summary: "{{ $labels.deployment }} 가 멈췄습니다. 준비된 Pod 가 하나도 없습니다"
+            impact: "고객이 매무새를 쓰지 못합니다"
+            action: "Argo CD 에서 Pod 의 이벤트와 로그를 확인하세요. 배포 직후면 이전 이미지로 되돌리세요"
         - alert: MaemusaeMemoryNearLimit
           expr: |
             max by (namespace, pod, container) (container_memory_working_set_bytes{namespace="maemusae", container!=""})
@@ -87,6 +84,38 @@ spec:
             severity: warning
           annotations:
             summary: "{{ $labels.container }} 메모리가 한도의 {{ $value | humanizePercentage }}입니다"
+            impact: "아직 동작합니다. 한도를 넘으면 강제로 재시작됩니다"
+            action: "Grafana 에서 메모리 추이를 보고 한도를 늘릴지 정하세요"
+---
+# 보안 경보. 통합 API 가 연 사건과 받은 보안 이벤트를 센다. kind 가 security 이면 OPS 가 아니라 Discord 로 간다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: security
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: security
+      rules:
+        # 사건 등급(P1, P2)은 severity 라벨과 겹쳐 incident_severity 로 옮긴다
+        - alert: SecurityIncidentOpen
+          expr: |
+            max by (service, incident_severity) (
+              label_replace(security_incidents_open{job="ops-api", severity=~"P1|P2"}, "incident_severity", "$1", "severity", "(.*)")
+            ) > 0
+          labels: { severity: critical, kind: security }
+          annotations:
+            summary: "{{ $labels.service }} 에 닫히지 않은 {{ $labels.incident_severity }} 보안 사건이 {{ $value }}건 있습니다"
+            impact: "보안 사고일 수 있습니다"
+            action: "보안 담당이 사건 내용을 확인하고 닫아야 합니다"
+        - alert: SecurityLoginFailureSurge
+          expr: sum by (service) (increase(ingest_events_total{job="ops-api", event_name="auth.login_failed"}[5m])) > 50
+          labels: { severity: warning, kind: security }
+          annotations:
+            summary: "{{ $labels.service }} 로그인 실패가 5분 동안 {{ $value | printf \"%.0f\" }}건입니다"
+            impact: "비밀번호를 무작위로 넣는 공격일 수 있습니다"
+            action: "보안 담당이 로그인 실패 기록의 출처와 대상 계정을 확인하세요"
 ---
 # Discord 대체 수신처. maemusae/discord-alerts-webhook 은 웹훅 URL 문자열 그대로(RDS 경보 Lambda 와 같은 채널)
 apiVersion: external-secrets.io/v1
@@ -140,12 +169,16 @@ spec:
           labels: { severity: critical, namespace: watchnyang }
           annotations:
             summary: "통합 API 가 응답하지 않습니다. 장애 분석과 승인이 멈춥니다"
+            impact: "매무새는 이 문제로 멈추지 않습니다. AI 장애 분석, 롤백 승인, 매무새 오류 집계가 멈췄습니다"
+            action: "Argo CD 에서 ops-api Pod 의 로그를 확인하세요"
         - alert: OpsRedisDown
           expr: min(dependency_up{job="ops-api", name="redis"}) == 0
           for: 1m
           labels: { severity: critical, namespace: watchnyang }
           annotations:
-            summary: "와치냥 Redis 에 닿지 않습니다. 새 장애를 접수하지 못합니다"
+            summary: "작업 대기열(Redis)에 연결되지 않습니다. 새 장애를 접수하지 못합니다"
+            impact: "매무새는 이 문제로 멈추지 않습니다. 새 장애의 AI 분석이 시작되지 않습니다"
+            action: "Argo CD 에서 Redis Pod 를 확인하세요"
         # 지표는 worker 가 한 번이라도 끝까지 읽어야 생긴다. 없으면 worker 나 Loki 가 처음부터 안 된 것이다
         - alert: OpsLokiSweepStale
           expr: |
@@ -154,15 +187,21 @@ spec:
           for: 5m
           labels: { severity: warning, namespace: watchnyang }
           annotations:
-            summary: "worker 가 5분 넘게 Loki 를 끝까지 읽지 못했습니다. 빠진 이벤트를 되살리지 못합니다"
+            summary: "분석 프로그램(worker)이 5분 넘게 로그(Loki)를 끝까지 읽지 못했습니다"
+            impact: "매무새는 이 문제로 멈추지 않습니다. 일부 장애 기록이 빠질 수 있습니다"
+            action: "Argo CD 에서 ops-worker 와 Loki Pod 의 로그를 확인하세요"
         - alert: OpsEventRejected
           expr: sum by (service, reason) (increase(ingest_rejected_total{job="ops-api"}[10m])) > 0
           labels: { severity: warning, namespace: watchnyang }
           annotations:
             summary: "{{ $labels.service }} 의 이벤트가 형식이 틀려 저장되지 않았습니다({{ $labels.reason }})"
+            impact: "매무새는 이 문제로 멈추지 않습니다. 거절된 이벤트는 장애, 보안 기록에 남지 않습니다"
+            action: "보낸 쪽 개발 담당에게 괄호 안의 이유를 전달하세요"
         - alert: OpsDeadLetters
           expr: max(ops_queue_dead_letters{job="ops-api"}) > 0
           for: 5m
           labels: { severity: warning, namespace: watchnyang }
           annotations:
-            summary: "분석에 실패해 따로 빼 둔 장애가 {{ $value }}건 있습니다"
+            summary: "AI 분석에 실패한 장애가 {{ $value }}건 있습니다"
+            impact: "매무새는 이 문제로 멈추지 않습니다. 이 장애들은 AI 분석 결과가 없습니다"
+            action: "ops-worker 로그에서 실패 이유를 확인하고 장애를 직접 살펴보세요"
