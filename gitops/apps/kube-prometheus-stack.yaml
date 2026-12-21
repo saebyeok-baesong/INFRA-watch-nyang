@@ -32,6 +32,13 @@ spec:
           prometheusSpec:
             # Alloy 가 api 지표, kube-state-metrics, api-ready 탐침을 remote write 로 보낸다(SPEC adr 0002)
             enableRemoteWriteReceiver: true
+            # ops-api 가 매무새 OTLP 지표를 넘긴다(SPEC contracts/service-otlp.md). ops-api 가 k8s.* 값을 이 이름으로 더해 보낸다
+            enableOTLPReceiver: true
+            otlp:
+              promoteResourceAttributes: [namespace, container, pod]
+            # 넘기기가 실패하면 ops-api 가 2시간 안에 다시 보낸다
+            tsdb:
+              outOfOrderTimeWindow: 2h
             # Alloy 가 보낸 지표에는 cluster 가 붙어 있다. 직접 긁는 지표에도 같은 값을 붙인다.
             # 다르면 기본 규칙이 두 지표의 짝을 찾지 못한다. KubeletDown 은 정상인데도 울린다
             scrapeClasses:
