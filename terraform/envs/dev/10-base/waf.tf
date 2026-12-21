@@ -1,0 +1,103 @@
+# 매무새 ALB 앞의 WAF. ALB 는 LB Controller 가 만들고 Ingress annotation 에 이 ARN 을 적어 붙인다.
+# 클러스터를 지워도 ARN 과 로그가 남게 이 층에 둔다.
+# 모든 규칙은 기록만 한다(count). 공통 규칙은 8KB 가 넘는 본문을 막아 문서 올리기(10MB)가 실패할 수 있다.
+# 로그에서 정상 요청이 걸리는 규칙을 확인하고 예외를 둔 뒤 차단으로 바꾼다
+locals {
+  # 우선순위 순서. 이름은 AWS 관리형 규칙 그룹이다
+  waf_managed_rules = {
+    AWSManagedRulesAmazonIpReputationList = 10
+    AWSManagedRulesKnownBadInputsRuleSet  = 20
+    AWSManagedRulesCommonRuleSet          = 30
+  }
+}
+
+resource "aws_wafv2_web_acl" "alb" {
+  name        = "${var.name}-alb"
+  description = "maemusae ALB. All rules count only"
+  scope       = "REGIONAL"
+
+  default_action {
+    allow {}
+  }
+
+  dynamic "rule" {
+    for_each = local.waf_managed_rules
+    content {
+      name     = rule.key
+      priority = rule.value
+
+      override_action {
+        count {}
+      }
+
+      statement {
+        managed_rule_group_statement {
+          vendor_name = "AWS"
+          name        = rule.key
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = rule.key
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
+  # 한 IP 가 5분에 보낸 요청 수
+  rule {
+    name     = "rate-per-ip"
+    priority = 40
+
+    action {
+      count {}
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_rate_limit
+        evaluation_window_sec = 300
+        aggregate_key_type    = "IP"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "rate-per-ip"
+      sampled_requests_enabled   = false
+    }
+  }
+
+  # 샘플 요청은 아래 로그와 달리 헤더와 쿼리를 가리지 않아 끈다
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "${var.name}-alb"
+    sampled_requests_enabled   = false
+  }
+}
+
+# WAF 로그 그룹 이름은 aws-waf-logs- 로 시작해야 한다
+resource "aws_cloudwatch_log_group" "waf" {
+  name              = "aws-waf-logs-${var.name}-alb"
+  retention_in_days = 14
+}
+
+# 토큰과 개인정보가 들어갈 수 있는 자리를 가린다. 비밀번호 재설정 링크는 쿼리에 토큰이 있고 referer 로도 넘어온다
+resource "aws_wafv2_web_acl_logging_configuration" "alb" {
+  resource_arn            = aws_wafv2_web_acl.alb.arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+
+  dynamic "redacted_fields" {
+    for_each = toset(["authorization", "cookie", "referer"])
+    content {
+      single_header {
+        name = redacted_fields.key
+      }
+    }
+  }
+
+  redacted_fields {
+    query_string {}
+  }
+}

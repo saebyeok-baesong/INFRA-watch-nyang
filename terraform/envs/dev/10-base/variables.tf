@@ -297,3 +297,9 @@ variable "coretime_probe" {
     error_message = "창은 HH:MM 이고 시작이 끝보다 앞이어야 한다."
   }
 }
+
+variable "waf_rate_limit" {
+  description = "한 IP 가 5분 동안 보낼 수 있는 요청 수. 넘으면 WAF 가 기록한다"
+  type        = number
+  default     = 2000
+}
