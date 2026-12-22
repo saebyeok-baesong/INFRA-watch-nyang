@@ -1,8 +1,7 @@
-# 밖에서 장애 이벤트, 서비스 이벤트(1분 요약), 보안 결과를 받는 ALB. 값은 10-base output ops_api_waf_web_acl_arn, certificate_arns["ops-api.watchnyang.click"]
+# 밖에서 장애 이벤트, 서비스 이벤트(1분 요약), 보안 결과를 받는 ALB 호스트. 값은 10-base output certificate_arns["ops-api.watchnyang.click"]
 alb:
   hostname: ops-api.watchnyang.click
   certificateArn: arn:aws:acm:ap-northeast-2:646170419715:certificate/f498f3e1-7668-43d5-aa46-1f8adaeb5854
-  wafAclArn: arn:aws:wafv2:ap-northeast-2:646170419715:regional/webacl/watchnyang-ops-api/958b7633-366b-4e1a-a238-f29ed4e9cdf0
   subnetCidrs:
     - 10.50.200.0/24
     - 10.50.201.0/24
