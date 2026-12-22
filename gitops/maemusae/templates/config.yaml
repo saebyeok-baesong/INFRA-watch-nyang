@@ -27,7 +27,8 @@ data:
   OTEL_SERVICE_NAME: maemusae-api
   OTEL_EXPORTER_OTLP_ENDPOINT: http://ops-api.watchnyang.svc.cluster.local:8000/otlp
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-  OTEL_EXPORTER_OTLP_TIMEOUT: "2000"
+  # 초 단위(Python SDK). 재시도까지 합친 시간이라 2초면 503 에 한 번만 다시 보내고 버린다
+  OTEL_EXPORTER_OTLP_TIMEOUT: "10"
   OTEL_TRACES_EXPORTER: otlp
   OTEL_METRICS_EXPORTER: otlp
   # 보안팀이 마스킹 규칙을 확인하면 otlp 로 바꾼다
