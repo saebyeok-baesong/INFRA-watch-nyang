@@ -1,0 +1,41 @@
+{{- if and .Values.alb.certificateArn .Values.alb.wafAclArn }}
+# 열린 경로는 POST /api/v1/events, POST /api/v1/security/{source} 뿐이고 나머지는 403. IP 제한과 요청 수 제한은 WAF 가 한다.
+# HTTP 는 열지 않는다. 토큰이 평문으로 한 번이라도 지나가지 않게 한다
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ops-api-alb
+  annotations:
+    alb.ingress.kubernetes.io/load-balancer-name: watchnyang-ops-api
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/subnets: maemusae-public-ap-northeast-2a,maemusae-public-ap-northeast-2c
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/certificate-arn: {{ .Values.alb.certificateArn }}
+    alb.ingress.kubernetes.io/wafv2-acl-arn: {{ .Values.alb.wafAclArn }}
+    alb.ingress.kubernetes.io/healthcheck-path: /livez
+    alb.ingress.kubernetes.io/actions.forbidden: >-
+      {"type": "fixed-response", "fixedResponseConfig": {"contentType": "text/plain", "statusCode": "403", "messageBody": "forbidden"}}
+    alb.ingress.kubernetes.io/actions.post-only: >-
+      {"type": "forward", "forwardConfig": {"targetGroups": [{"serviceName": "ops-api", "servicePort": "8000"}]}}
+    alb.ingress.kubernetes.io/conditions.post-only: >-
+      [{"field": "http-request-method", "httpRequestMethodConfig": {"Values": ["POST"]}}]
+    external-dns.kubernetes.io/ingress-hostname-source: annotation-only
+    external-dns.kubernetes.io/hostname: {{ .Values.alb.hostname }}
+spec:
+  ingressClassName: alb
+  defaultBackend:
+    service: { name: forbidden, port: { name: use-annotation } }
+  rules:
+    - http:
+        paths:
+          - path: /api/v1/events
+            pathType: Exact
+            backend:
+              service: { name: post-only, port: { name: use-annotation } }
+          - path: /api/v1/security
+            pathType: Prefix
+            backend:
+              service: { name: post-only, port: { name: use-annotation } }
+{{- end }}

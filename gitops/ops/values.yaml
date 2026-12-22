@@ -1,0 +1,8 @@
+# 밖에서 장애 이벤트와 보안 결과를 받는 ALB. 값은 10-base output ops_api_waf_web_acl_arn, certificate_arns["ops-api.watchnyang.click"]
+alb:
+  hostname: ops-api.watchnyang.click
+  certificateArn: ""
+  wafAclArn: ""
+  subnetCidrs:
+    - 10.50.200.0/24
+    - 10.50.201.0/24
