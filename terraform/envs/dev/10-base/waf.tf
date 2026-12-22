@@ -4,6 +4,8 @@
 # 나머지 규칙은 기록만 한다(count). 공통 규칙은 8KB 가 넘는 본문을 막아 문서 올리기(10MB)가 실패할 수 있다.
 # 로그에서 정상 요청이 걸리는 규칙을 확인하고 예외를 둔 뒤 차단으로 바꾼다
 locals {
+  waf_acl_names = toset(["maemusae-alb", "watchnyang-edge"])
+
   # 우선순위 순서. 이름은 AWS 관리형 규칙 그룹이다
   waf_managed_rules = {
     AWSManagedRulesAmazonIpReputationList = 10
@@ -13,7 +15,9 @@ locals {
 }
 
 resource "aws_wafv2_web_acl" "alb" {
-  name        = "${var.name}-alb"
+  for_each = local.waf_acl_names
+
+  name        = each.key
   description = "watchnyang ALB. ops-api host blocked except registered IPs, other rules count only"
   scope       = "REGIONAL"
 
@@ -161,21 +165,25 @@ resource "aws_wafv2_web_acl" "alb" {
   # 샘플 요청은 아래 로그와 달리 헤더와 쿼리를 가리지 않아 끈다
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = "${var.name}-alb"
+    metric_name                = each.key
     sampled_requests_enabled   = false
   }
 }
 
 # WAF 로그 그룹 이름은 aws-waf-logs- 로 시작해야 한다
 resource "aws_cloudwatch_log_group" "waf" {
-  name              = "aws-waf-logs-${var.name}-alb"
+  for_each = local.waf_acl_names
+
+  name              = "aws-waf-logs-${each.key}"
   retention_in_days = 14
 }
 
 # 토큰과 개인정보가 들어갈 수 있는 자리를 가린다. 비밀번호 재설정 링크는 쿼리에 토큰이 있고 referer 로도 넘어온다
 resource "aws_wafv2_web_acl_logging_configuration" "alb" {
-  resource_arn            = aws_wafv2_web_acl.alb.arn
-  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+  for_each = local.waf_acl_names
+
+  resource_arn            = aws_wafv2_web_acl.alb[each.key].arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf[each.key].arn]
 
   dynamic "redacted_fields" {
     for_each = toset(["authorization", "cookie", "referer"])
@@ -189,4 +197,19 @@ resource "aws_wafv2_web_acl_logging_configuration" "alb" {
   redacted_fields {
     query_string {}
   }
+}
+
+moved {
+  from = aws_wafv2_web_acl.alb
+  to   = aws_wafv2_web_acl.alb["maemusae-alb"]
+}
+
+moved {
+  from = aws_cloudwatch_log_group.waf
+  to   = aws_cloudwatch_log_group.waf["maemusae-alb"]
+}
+
+moved {
+  from = aws_wafv2_web_acl_logging_configuration.alb
+  to   = aws_wafv2_web_acl_logging_configuration.alb["maemusae-alb"]
 }
