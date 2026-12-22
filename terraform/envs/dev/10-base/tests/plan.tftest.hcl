@@ -448,7 +448,7 @@ run "waf_counts_only" {
   }
 
   override_resource {
-    target          = aws_wafv2_web_acl.alb["watchnyang-edge"]
+    target          = aws_wafv2_web_acl.alb
     override_during = plan
     values = {
       arn = "arn:aws:wafv2:ap-northeast-2:123456789012:regional/webacl/watchnyang-edge/x"
@@ -456,8 +456,8 @@ run "waf_counts_only" {
   }
 
   assert {
-    condition     = keys(aws_wafv2_web_acl.alb) == ["maemusae-alb", "watchnyang-edge"] && alltrue([for k, acl in aws_wafv2_web_acl.alb : acl.name == k && acl.visibility_config[0].metric_name == k])
-    error_message = "ALB 를 옮기는 동안 ACL 은 옛 이름과 새 이름 2개다"
+    condition     = aws_wafv2_web_acl.alb.name == "watchnyang-edge" && aws_wafv2_web_acl.alb.visibility_config[0].metric_name == "watchnyang-edge"
+    error_message = "입구 ALB 의 ACL 은 watchnyang-edge 하나다"
   }
 
   assert {
@@ -466,49 +466,39 @@ run "waf_counts_only" {
   }
 
   assert {
-    condition     = jsonencode(aws_wafv2_web_acl.alb["maemusae-alb"].rule) == jsonencode(aws_wafv2_web_acl.alb["watchnyang-edge"].rule)
-    error_message = "두 ACL 의 규칙은 같다"
-  }
-
-  assert {
-    condition = alltrue(flatten([
-      for acl in aws_wafv2_web_acl.alb : [
-        for r in acl.rule :
-        length(r.statement[0].managed_rule_group_statement) == 1 ? length(r.override_action[0].count) == 1 : length(r.action[0].count) == 1
-        if !startswith(r.name, "ops-api-")
-      ]
-    ]))
+    condition = alltrue([
+      for r in aws_wafv2_web_acl.alb.rule :
+      length(r.statement[0].managed_rule_group_statement) == 1 ? length(r.override_action[0].count) == 1 : length(r.action[0].count) == 1
+      if !startswith(r.name, "ops-api-")
+    ])
     error_message = "로그로 정상 요청이 걸리는지 확인하기 전에는 WAF 가 매무새 요청을 막지 않는다"
   }
 
   assert {
-    condition     = alltrue([for acl in aws_wafv2_web_acl.alb : length(acl.default_action[0].allow) == 1 && length(acl.rule) == 6])
+    condition     = length(aws_wafv2_web_acl.alb.default_action[0].allow) == 1 && length(aws_wafv2_web_acl.alb.rule) == 6
     error_message = "ops-api 차단 규칙 2개, 관리형 규칙 그룹 3개, IP 별 요청 수 규칙 1개. 걸리지 않은 요청은 통과한다"
   }
 
   assert {
-    condition = alltrue(flatten([
-      for acl in aws_wafv2_web_acl.alb : [
-        for r in acl.rule :
-        length(r.action[0].block) == 1 && r.priority < 10
-        if startswith(r.name, "ops-api-")
-      ]
-    ]))
+    condition = alltrue([
+      for r in aws_wafv2_web_acl.alb.rule :
+      length(r.action[0].block) == 1 && r.priority < 10
+      if startswith(r.name, "ops-api-")
+    ])
     error_message = "ops-api 규칙은 막고, 기록만 하는 규칙보다 먼저 본다"
   }
 
   assert {
-    condition = alltrue([
-      for c in aws_wafv2_web_acl_logging_configuration.alb :
-      toset(flatten([for f in c.redacted_fields : f.single_header[*].name])) == toset(["authorization", "cookie", "referer"]) &&
-      length(flatten([for f in c.redacted_fields : f.query_string])) == 1
-    ]) && keys(aws_wafv2_web_acl_logging_configuration.alb) == keys(aws_wafv2_web_acl.alb)
-    error_message = "ACL 마다 로그를 남기고, WAF 로그에 토큰, 쿠키, 쿼리를 남기지 않는다"
+    condition = (
+      toset(flatten([for f in aws_wafv2_web_acl_logging_configuration.alb.redacted_fields : f.single_header[*].name])) == toset(["authorization", "cookie", "referer"]) &&
+      length(flatten([for f in aws_wafv2_web_acl_logging_configuration.alb.redacted_fields : f.query_string])) == 1
+    )
+    error_message = "WAF 로그에 토큰, 쿠키, 쿼리를 남기지 않는다"
   }
 
   assert {
-    condition     = { for k, g in aws_cloudwatch_log_group.waf : k => [g.name, g.retention_in_days] } == { "maemusae-alb" = ["aws-waf-logs-maemusae-alb", 14], "watchnyang-edge" = ["aws-waf-logs-watchnyang-edge", 14] }
-    error_message = "WAF 로그 그룹은 aws-waf-logs-<ACL 이름> 이고 14일 보관한다"
+    condition     = aws_cloudwatch_log_group.waf.name == "aws-waf-logs-watchnyang-edge" && aws_cloudwatch_log_group.waf.retention_in_days == 14
+    error_message = "WAF 로그 그룹은 aws-waf-logs- 로 시작하고 14일 보관한다"
   }
 }
 
