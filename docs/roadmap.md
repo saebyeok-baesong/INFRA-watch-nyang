@@ -8,7 +8,7 @@ SPEC `contracts/service-otlp.md` "옮기는 순서" 의 1 은 끝났습니다. �
 
 | 순서 | 할 일 | 막힌 곳 |
 | --- | --- | --- |
-| 2 | 통합 API 가 가드레일 `POST /v1/sanitize-logs`(`fast`)로 가린 뒤 저장하게 한다. ① 이 주소가 든 가드레일 이미지와 가드레일을 부르는 OPS 이미지를 `images.yaml` 에 넣는다 ② 둘 다 뜬 뒤 `ops-config` 에 `GUARDRAIL_URL` 을 넣는다. 먼저 넣으면 트레이스 저장이 503 으로 멈춘다 ③ 트레이스가 저장되는지 보고 `gitops/maemusae/templates/config.yaml` 의 `OTEL_LOGS_EXPORTER` 를 `otlp` 로 바꾼다 | 가드레일 이미지 빌드(보안팀) |
+| 2 | 트레이스가 가드레일(`fast`)을 거쳐 저장되는지 보고 `gitops/maemusae/templates/config.yaml` 의 `OTEL_LOGS_EXPORTER` 를 `otlp` 로 바꾼다 | `fast` 가 가리지 않는 값에 대한 보안팀 확인 |
 | 3 | OTLP 지표의 5xx 비율이 1분 요약과 일주일 동안 맞으면 `MaemusaeHighErrorRate` 식을 `http_server_request_duration_seconds_count{job="maemusae-api"}` 로 옮기고, 1분 요약 지표와 `MaemusaeSummaryMissing` 경보를 함께 지운다 | 값 비교. 2026-12-21 부터 센다 |
 | 4 | OTLP 로그가 안정되면 `ops-config` 에 `OTLP_LOGS_TO_LOKI: "true"` 를 넣고, 같은 PR 에서 `alloy-logs` 의 매무새 앱 컨테이너 수집을 끈다. Pod 이벤트 수집은 남긴다 | 2 |
 | - | 트레이스는 Tempo 를 두기 전까지 DB 에만 남는다. Grafana 에서 보려면 Tempo 를 더한다 | 필요해지면 |
