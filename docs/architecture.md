@@ -349,8 +349,10 @@ done
 | `MaemusaeSummaryMissing`(수신 끊김 경보) | 지금 시각 - `service_http_summary_received_timestamp_seconds` > 5분. 매무새가 죽어 아무것도 보내지 않는 경우. 한 번도 받지 않았으면 울리지 않는다 | OPS, Discord |
 | `SecurityIncidentOpen` | `security_incidents_open{severity=~"P1\|P2"}` > 0. 사건 등급은 `incident_severity` 라벨 | Discord |
 | `SecurityLoginFailureSurge` | `ingest_events_total{event_name="auth.login_failed"}` 5분 증가 > 50 | Discord |
+| `ExternalUnhandledException` | `ingest_events_total{service="external", event_name="app.exception.unhandled"}` 5분 증가 > 0. 첫 예외도 잡는다 | Discord |
+| `ExternalHighErrorRate` | `service="external"` 의 5xx 비율 5분 > 5%, 2분 지속 | Discord |
 
-통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
+통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 클러스터 밖에서 보낸 데이터의 장애 경보는 `kind: external` 을 붙여 Discord 로만 보냅니다. 매무새 라벨을 붙이면 OPS 가 매무새 장애로 기록하고 롤백을 제안하기 때문입니다. 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
 
 매무새 api 는 로그, 트레이스, 지표도 OTLP 로 `http://ops-api.watchnyang.svc.cluster.local:8000/otlp` 에 보냅니다([SPEC contracts/service-otlp.md](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/contracts/service-otlp.md)).
 

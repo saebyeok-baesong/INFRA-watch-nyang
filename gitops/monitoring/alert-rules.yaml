@@ -117,6 +117,45 @@ spec:
             impact: "비밀번호를 무작위로 넣는 공격일 수 있습니다"
             action: "보안 담당이 로그인 실패 기록의 출처와 대상 계정을 확인하세요"
 ---
+# 클러스터 밖에서 external 토큰으로 보낸 이벤트와 1분 요약을 본다. 매무새 규칙과 합치지 않는다.
+# namespace: maemusae, app: api 를 붙이면 OPS 가 매무새 장애로 기록하고 매무새 롤백을 제안한다. kind 가 external 이면 Discord 로만 간다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: external
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: external
+      rules:
+        # increase 는 처음 생긴 카운터의 첫 값을 세지 않는다. 5분 전에 없던 카운터는 값을 그대로 더해 첫 예외도 잡는다
+        - alert: ExternalUnhandledException
+          expr: |
+            sum by (service) (
+              (
+                ingest_events_total{job="ops-api", service="external", event_name="app.exception.unhandled"}
+                unless ingest_events_total{job="ops-api", service="external", event_name="app.exception.unhandled"} offset 5m
+              )
+              or increase(ingest_events_total{job="ops-api", service="external", event_name="app.exception.unhandled"}[5m])
+            ) > 0
+          labels: { severity: critical, kind: external }
+          annotations:
+            summary: "외부 시스템에서 처리하지 못한 예외가 5분 동안 {{ $value | printf \"%.0f\" }}건 났습니다"
+            impact: "외부 시스템의 일부 요청이 오류로 끝났습니다. 매무새 장애는 아닙니다"
+            action: "외부 시스템 담당에게 알리고 그쪽 로그를 확인하세요. AI 분석은 하지 않습니다"
+        - alert: ExternalHighErrorRate
+          expr: |
+            sum by (service) (increase(service_http_server_errors_total{job="ops-api", service="external"}[5m]))
+            / sum by (service) (increase(service_http_requests_total{job="ops-api", service="external"}[5m]))
+            > 0.05
+          for: 2m
+          labels: { severity: warning, kind: external }
+          annotations:
+            summary: "외부 시스템의 5xx 비율이 5분 동안 {{ $value | humanizePercentage }}입니다"
+            impact: "외부 시스템의 요청 일부가 실패하고 있습니다. 매무새 장애는 아닙니다"
+            action: "외부 시스템 담당에게 알리고 그쪽 로그를 확인하세요. AI 분석은 하지 않습니다"
+---
 # Discord 대체 수신처. maemusae/discord-alerts-webhook 은 웹훅 URL 문자열 그대로(RDS 경보 Lambda 와 같은 채널)
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
