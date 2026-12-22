@@ -586,36 +586,6 @@ data:
               "expression": "",
               "period": "",
               "label": "maemusae-alb"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "cloudwatch",
-                "uid": "cloudwatch"
-              },
-              "region": "default",
-              "namespace": "AWS/WAFV2",
-              "metricName": "AllowedRequests",
-              "dimensions": {
-                "WebACL": [
-                  "watchnyang-ops-api"
-                ],
-                "Region": [
-                  "ap-northeast-2"
-                ],
-                "Rule": [
-                  "ALL"
-                ]
-              },
-              "statistic": "Sum",
-              "matchExact": true,
-              "queryMode": "Metrics",
-              "metricQueryType": 0,
-              "metricEditorMode": 0,
-              "id": "",
-              "expression": "",
-              "period": "",
-              "label": "watchnyang-ops-api"
             }
           ]
         },
@@ -669,36 +639,6 @@ data:
               "expression": "",
               "period": "",
               "label": "maemusae-alb"
-            },
-            {
-              "refId": "B",
-              "datasource": {
-                "type": "cloudwatch",
-                "uid": "cloudwatch"
-              },
-              "region": "default",
-              "namespace": "AWS/WAFV2",
-              "metricName": "CountedRequests",
-              "dimensions": {
-                "WebACL": [
-                  "watchnyang-ops-api"
-                ],
-                "Region": [
-                  "ap-northeast-2"
-                ],
-                "Rule": [
-                  "ALL"
-                ]
-              },
-              "statistic": "Sum",
-              "matchExact": true,
-              "queryMode": "Metrics",
-              "metricQueryType": 0,
-              "metricEditorMode": 0,
-              "id": "",
-              "expression": "",
-              "period": "",
-              "label": "watchnyang-ops-api"
             }
           ]
         },
@@ -764,13 +704,13 @@ data:
               "metricName": "BlockedRequests",
               "dimensions": {
                 "WebACL": [
-                  "watchnyang-ops-api"
+                  "maemusae-alb"
                 ],
                 "Region": [
                   "ap-northeast-2"
                 ],
                 "Rule": [
-                  "ALL"
+                  "ops-api-unregistered-ip"
                 ]
               },
               "statistic": "Sum",
@@ -781,7 +721,37 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "watchnyang-ops-api"
+              "label": "ops-api 미등록 IP"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch"
+              },
+              "region": "default",
+              "namespace": "AWS/WAFV2",
+              "metricName": "BlockedRequests",
+              "dimensions": {
+                "WebACL": [
+                  "maemusae-alb"
+                ],
+                "Region": [
+                  "ap-northeast-2"
+                ],
+                "Rule": [
+                  "ops-api-rate-per-ip"
+                ]
+              },
+              "statistic": "Sum",
+              "matchExact": true,
+              "queryMode": "Metrics",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "id": "",
+              "expression": "",
+              "period": "",
+              "label": "ops-api 요청 수 초과"
             }
           ]
         }
