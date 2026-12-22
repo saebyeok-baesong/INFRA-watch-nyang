@@ -1,5 +1,5 @@
-{{- if .Values.alb.certificateArn }}
-# 매무새와 같은 ALB(group watchnyang-edge)를 쓴다. ALB 공통 설정은 매무새 Ingress 에 있다.
+{{- if and .Values.alb.certificateArn .Values.alb.wafAclArn }}
+# 매무새와 같은 ALB(group watchnyang-edge)를 쓴다. ALB 공통 설정(이름, scheme, 서브넷, TLS 정책, WAF)은 매무새 Ingress 와 같은 값으로 둔다. 두 앱 중 어느 쪽이 먼저 동기화돼도 같은 ALB 가 만들어진다.
 # 이 호스트에서 열린 경로는 POST /api/v1/events, /api/v1/ingest/http-summary, /api/v1/security/{source} 뿐이고 나머지는 403. IP 제한과 요청 수 제한은 WAF 가 한다.
 # 매무새 규칙보다 먼저 보도록 order 를 낮춘다
 apiVersion: networking.k8s.io/v1
@@ -9,6 +9,11 @@ metadata:
   annotations:
     alb.ingress.kubernetes.io/group.name: watchnyang-edge
     alb.ingress.kubernetes.io/group.order: "-10"
+    alb.ingress.kubernetes.io/load-balancer-name: watchnyang-edge
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/subnets: maemusae-public-ap-northeast-2a,maemusae-public-ap-northeast-2c
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/wafv2-acl-arn: {{ .Values.alb.wafAclArn }}
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
     alb.ingress.kubernetes.io/certificate-arn: {{ .Values.alb.certificateArn }}
