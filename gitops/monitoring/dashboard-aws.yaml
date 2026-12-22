@@ -568,7 +568,7 @@ data:
               "metricName": "AllowedRequests",
               "dimensions": {
                 "WebACL": [
-                  "maemusae-alb"
+                  "watchnyang-edge"
                 ],
                 "Region": [
                   "ap-northeast-2"
@@ -585,7 +585,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-alb"
+              "label": "watchnyang-edge"
             }
           ]
         },
@@ -621,7 +621,7 @@ data:
               "metricName": "CountedRequests",
               "dimensions": {
                 "WebACL": [
-                  "maemusae-alb"
+                  "watchnyang-edge"
                 ],
                 "Region": [
                   "ap-northeast-2"
@@ -638,7 +638,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-alb"
+              "label": "watchnyang-edge"
             }
           ]
         },
@@ -674,7 +674,7 @@ data:
               "metricName": "BlockedRequests",
               "dimensions": {
                 "WebACL": [
-                  "maemusae-alb"
+                  "watchnyang-edge"
                 ],
                 "Region": [
                   "ap-northeast-2"
@@ -691,7 +691,7 @@ data:
               "id": "",
               "expression": "",
               "period": "",
-              "label": "maemusae-alb"
+              "label": "watchnyang-edge"
             },
             {
               "refId": "B",
@@ -704,7 +704,7 @@ data:
               "metricName": "BlockedRequests",
               "dimensions": {
                 "WebACL": [
-                  "maemusae-alb"
+                  "watchnyang-edge"
                 ],
                 "Region": [
                   "ap-northeast-2"
@@ -734,7 +734,7 @@ data:
               "metricName": "BlockedRequests",
               "dimensions": {
                 "WebACL": [
-                  "maemusae-alb"
+                  "watchnyang-edge"
                 ],
                 "Region": [
                   "ap-northeast-2"

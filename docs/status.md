@@ -50,8 +50,8 @@ ECR `ops-web`(와치냥 Web)은 저장소만 있고 배포 줄이 없습니다.
 - 매무새 api 의 로그, 트레이스, 지표는 OTLP 로 통합 API 에 갑니다. 통합 API 가 로그와 트레이스를 가드레일로 가려 `inf_telemetry` 에 쓰고, 지표는 Prometheus OTLP 수신기로 넘깁니다(`job="maemusae-api"`). Loki 로그는 지금처럼 Alloy 가 보냅니다.
 - CloudWatch 경보는 RDS, Alertmanager 생존 신호(`heartbeat.tf`), 클러스터 밖 점검(`probe.tf`)이 있습니다. alerts 주제는 메일과 Discord 경보 Lambda 로 갑니다.
 - Grafana 대시보드는 직접 만든 5개(`감시 대상 상태`, `와치냥 파이프라인`, `보안`, `OTLP 이전 비교 (임시)`, `공통 기반 (AWS)`)와 kube-prometheus-stack 기본 대시보드입니다. 감시 대상은 `service` 변수로 고르고, 보안팀 시나리오 도구가 보내는 `external` 도 실제 대상으로 셉니다.
-- ALB 는 `watchnyang` 하나입니다. 매무새와 ops-api 가 IngressGroup `watchnyang` 으로 같이 씁니다.
-- WAF 는 그 ALB 에 붙어 ops-api 호스트만 등록한 IP 와 요청 수로 막고, 매무새 규칙은 기록만 합니다(#105).
+- ALB 는 `watchnyang-edge` 하나입니다. 매무새와 ops-api 가 IngressGroup `watchnyang-edge` 로 같이 씁니다.
+- WAF(ACL `watchnyang-edge`)는 그 ALB 에 붙어 ops-api 호스트만 등록한 IP 와 요청 수로 막고, 매무새 규칙은 기록만 합니다(#105).
 
 ## 접근
 

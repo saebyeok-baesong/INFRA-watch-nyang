@@ -4,8 +4,8 @@ kind: Ingress
 metadata:
   name: maemusae-alb
   annotations:
-    alb.ingress.kubernetes.io/group.name: watchnyang
-    alb.ingress.kubernetes.io/load-balancer-name: watchnyang
+    alb.ingress.kubernetes.io/group.name: watchnyang-edge
+    alb.ingress.kubernetes.io/load-balancer-name: watchnyang-edge
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/subnets: maemusae-public-ap-northeast-2a,maemusae-public-ap-northeast-2c

@@ -64,7 +64,7 @@ terraform/
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |
 | §6 Budgets 50/70/100% | 10-base | `aws_budgets_budget.monthly` |
 | §6 Route53 영역 | 10-base | 변수 `route53_zone_id`. 비어 있으면 ExternalDNS 와 DKIM 레코드를 만들지 않는다 |
-| 문서에 없음. WAF 웹 ACL 과 로그 그룹(14일) | 10-base | `waf.tf` `aws_wafv2_web_acl.alb`. Host 가 `ops-api.watchnyang.click` 이면 등록한 IP(`aws_wafv2_ip_set.ops_api`) 밖과 IP 마다 5분 300번 넘는 요청을 막고, 나머지는 기록만 한다. ALB 를 만들 때 Ingress annotation 으로 붙인다 |
+| 문서에 없음. WAF 웹 ACL 과 로그 그룹(14일) | 10-base | `waf.tf` `aws_wafv2_web_acl.alb`(이름 `watchnyang-edge`, 로그 `aws-waf-logs-watchnyang-edge`). Host 가 `ops-api.watchnyang.click` 이면 등록한 IP(`aws_wafv2_ip_set.ops_api`) 밖과 IP 마다 5분 300번 넘는 요청을 막고, 나머지는 기록만 한다. ALB 를 만들 때 Ingress annotation 으로 붙인다 |
 | §7 EKS 클러스터 역할, 노드 역할 | 20-eks | `modules/eks/main.tf` `aws_iam_role.cluster`, `aws_iam_role.node` (SSM `AmazonSSMManagedInstanceCore` 포함) |
 | §7 Pod Identity 역할 7개 (external-dns 는 영역이 있을 때) | 10-base | `envs/dev/10-base/iam.tf` `module.pod_identity`. 정책 문서는 `iam/policies/` |
 | §7 GitHub OIDC, Terraform apply 역할 | bootstrap | `module.github_oidc`, `module.plan_role`, `module.apply_role` |
@@ -329,7 +329,7 @@ done
 | --- | --- |
 | `ops-migrate` Job | sync 마다 먼저 돌며 테이블, 테이블 권한, `inf_telemetry` 파티션을 만든다 |
 | `ops-partitions` CronJob | 매일 14:10 KST 에 `inf_telemetry` 파티션을 사흘 앞까지 만들고 30일 지난 것을 지운다. migrate 와 같은 소유자 계정이다 |
-| `ops-api` Deployment 1개, Service, Ingress `ops-api-alb` | 통합 API. 클러스터 안에서는 monitoring, worker, 승인 봇, kube-bench, 매무새 api 가 부른다. 밖에서는 매무새와 같은 ALB `watchnyang` 의 `ops-api.watchnyang.click` 으로 POST `/api/v1/events`, `/api/v1/ingest/http-summary`, `/api/v1/security/*` 만 받고 나머지는 403 이다 |
+| `ops-api` Deployment 1개, Service, Ingress `ops-api-alb` | 통합 API. 클러스터 안에서는 monitoring, worker, 승인 봇, kube-bench, 매무새 api 가 부른다. 밖에서는 매무새와 같은 ALB `watchnyang-edge` 의 `ops-api.watchnyang.click` 으로 POST `/api/v1/events`, `/api/v1/ingest/http-summary`, `/api/v1/security/*` 만 받고 나머지는 403 이다 |
 | `ops-worker` Deployment 2개 | 장애 분석, 일일 보고, 스캔 결과 수집, 빠진 이벤트 되살리기 |
 | `ops-approvals` Deployment 1개 | Discord 승인 봇 |
 | `redis` StatefulSet 1개 | 큐와 캐시. Pod 가 지워지면 비워진다 |
@@ -436,7 +436,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
 | NetworkPolicy 2개(`api`, `web`) | `api` 는 ALB 가 놓인 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
-| Ingress `maemusae-alb` (alb) | 인터넷용 ALB `watchnyang`(2a, 2c, IngressGroup `watchnyang`), HTTPS(ACM), http→https, WAF. ALB 공통 설정은 이 Ingress 에만 두고, ops-api Ingress 가 같은 ALB 에 먼저 보는 규칙을 더한다. `watchnyang.click` 은 매무새로 302, 나머지는 `/api` → api, `/` → web. Route53 레코드는 `alb.hostnames` 로 ExternalDNS 가 만든다 |
+| Ingress `maemusae-alb` (alb) | 인터넷용 ALB `watchnyang-edge`(2a, 2c, IngressGroup `watchnyang-edge`), HTTPS(ACM), http→https, WAF. ALB 공통 설정은 이 Ingress 에만 두고, ops-api Ingress 가 같은 ALB 에 먼저 보는 규칙을 더한다. `watchnyang.click` 은 매무새로 302, 나머지는 `/api` → api, `/` → web. Route53 레코드는 `alb.hostnames` 로 ExternalDNS 가 만든다 |
 | SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
 
 앱 Pod 는 모두 `role=app` 노드에 뜹니다(nodeSelector, toleration). 도메인과 SES 가 없어 `APP_ENV=dev` 로 띄웁니다. production 은 https 쿠키, 운영 도메인, SMTP 가 없으면 시작하지 않습니다.

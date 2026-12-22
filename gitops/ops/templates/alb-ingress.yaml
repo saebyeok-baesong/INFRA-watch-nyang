@@ -1,5 +1,5 @@
 {{- if .Values.alb.certificateArn }}
-# 매무새와 같은 ALB(group watchnyang)를 쓴다. ALB 공통 설정은 매무새 Ingress 에 있다.
+# 매무새와 같은 ALB(group watchnyang-edge)를 쓴다. ALB 공통 설정은 매무새 Ingress 에 있다.
 # 이 호스트에서 열린 경로는 POST /api/v1/events, /api/v1/ingest/http-summary, /api/v1/security/{source} 뿐이고 나머지는 403. IP 제한과 요청 수 제한은 WAF 가 한다.
 # 매무새 규칙보다 먼저 보도록 order 를 낮춘다
 apiVersion: networking.k8s.io/v1
@@ -7,7 +7,7 @@ kind: Ingress
 metadata:
   name: ops-api-alb
   annotations:
-    alb.ingress.kubernetes.io/group.name: watchnyang
+    alb.ingress.kubernetes.io/group.name: watchnyang-edge
     alb.ingress.kubernetes.io/group.order: "-10"
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
