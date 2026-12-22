@@ -317,8 +317,9 @@ done
 | 노드, 주소 | ops, `http://guardrail.watchnyang.svc.cluster.local:8000` |
 | LiteLLM 설정 | `gitops/ops/litellm/guardrail.yaml` 이 공통 `config.yaml` 을 `include` 하고 가드레일만 더한다. 와치냥 LiteLLM 은 이 파일로 뜬다 |
 | 부르는 주소 | LiteLLM Generic Guardrail API `POST /beta/litellm_basic_guardrail_api` (보안팀이 만든다) |
+| AI 모델 | `GUARDRAIL_ENABLE_ML=false`. 이미지 기본값은 true 이고 메모리 한도 256Mi 를 넘는다. 정규식 규칙만 쓴다 |
 
-비밀, DB, IAM, 지표는 없다. 판단 결과는 stdout JSON 로그로 남는다. NetworkPolicy 로 같은 네임스페이스의 LiteLLM 만 8000 번에 붙고, 밖으로 나가는 연결은 DNS 까지 모두 막는다.
+비밀, DB, IAM, 지표는 없다. 판단 결과는 stdout JSON 로그로 남는다. NetworkPolicy 로 같은 네임스페이스의 LiteLLM 과 통합 API(ops-api)만 8000 번에 붙고, 밖으로 나가는 연결은 DNS 까지 모두 막는다.
 
 ## gitops OPS
 

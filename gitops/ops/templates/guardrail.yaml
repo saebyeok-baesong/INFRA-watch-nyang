@@ -18,6 +18,9 @@ spec:
           image: {{ .Values.guardrail }}
           ports:
             - { name: http, containerPort: 8000 }
+          env:
+            # 이미지 기본값은 true 다. AI 모델 3개를 올리면 메모리 한도 256Mi 를 넘는다. 로그는 fast(정규식)로만 가린다
+            - { name: GUARDRAIL_ENABLE_ML, value: "false" }
           readinessProbe:
             httpGet: { path: /health/ready, port: http }
             periodSeconds: 10
@@ -56,7 +59,9 @@ spec:
   ingress:
     - from:
         - podSelector:
-            matchLabels: { app: litellm }
+            matchExpressions:
+              # ops-api 는 매무새 로그와 트레이스를 저장하기 전에 /v1/sanitize-logs 를 부른다
+              - { key: app, operator: In, values: [litellm, ops-api] }
       ports:
         - { port: 8000 }
   egress: []
