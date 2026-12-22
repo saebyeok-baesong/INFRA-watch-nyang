@@ -115,8 +115,3 @@ output "secret_reader_role_arns" {
 output "app_secret_names" {
   value = [for s in aws_secretsmanager_secret.app : s.name]
 }
-
-output "ops_api_waf_web_acl_arn" {
-  description = "gitops/ops 의 alb.wafAclArn 에 적을 값"
-  value       = aws_wafv2_web_acl.ops_api.arn
-}
