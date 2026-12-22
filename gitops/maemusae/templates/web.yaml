@@ -25,11 +25,17 @@ spec:
         runAsNonRoot: true
         # 이미지의 USER 가 이름이라 kubelet 이 비root 인지 확인하지 못한다. UID 를 적는다 (node 이미지의 node)
         runAsUser: 1000
+      # preStop 15초를 더해도 처리 중인 요청에 기본값과 같은 30초가 남는다
+      terminationGracePeriodSeconds: 45
       containers:
         - name: web
           image: {{ required "gitops/apps/images.yaml 에 web 이 없다" .Values.web }}
           ports:
             - { name: http, containerPort: 3000 }
+          # ALB 가 이 Pod 를 대상에서 뺄 때까지 요청을 계속 받는다. 먼저 꺼지면 502 가 난다
+          lifecycle:
+            preStop:
+              sleep: { seconds: 15 }
           readinessProbe:
             tcpSocket: { port: http }
             periodSeconds: 10

@@ -21,5 +21,9 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # 새 Pod 가 ALB 대상 검사를 통과해야 Ready 가 된다. 그 전에 옛 Pod 를 내리면 요청을 받을 대상이 없다
+    managedNamespaceMetadata:
+      labels:
+        elbv2.k8s.aws/pod-readiness-gate-inject: enabled
     syncOptions:
       - CreateNamespace=true
