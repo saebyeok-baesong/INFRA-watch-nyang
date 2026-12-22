@@ -128,7 +128,7 @@ resource "aws_cloudwatch_metric_alarm" "coretime_probe" {
   alarm_description   = <<-EOT
     [긴급] 매무새: 밖에서 접속되지 않습니다
     **영향** 고객이 https://${local.service_domain} 을 열지 못합니다
-    **할 일** 클러스터가 켜져 있는지 GitHub Actions 의 eks 실행 기록을 먼저 확인하세요. 켜져 있으면 NLB, Traefik, Argo CD 순서로 봅니다
+    **할 일** 클러스터가 켜져 있는지 GitHub Actions 의 eks 실행 기록을 먼저 확인하세요. 켜져 있으면 ALB 대상 상태, Argo CD 순서로 봅니다
   EOT
   namespace           = local.probe_namespace
   metric_name         = "Healthy"

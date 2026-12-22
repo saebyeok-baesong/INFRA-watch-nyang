@@ -9,7 +9,7 @@ variable "region" {
 }
 
 variable "vpc_id" {
-  description = "LB Controller 가 NLB 를 만들 VPC"
+  description = "LB Controller 가 ALB 를 만들 VPC"
   type        = string
 }
 

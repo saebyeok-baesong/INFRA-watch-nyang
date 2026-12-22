@@ -19,7 +19,7 @@ variable "node_subnet_ids_by_az" {
 }
 
 variable "node_security_group_id" {
-  description = "10-base 가 만든 노드 보안 그룹. 모든 노드그룹에 붙는다 (노드 간 통신, NLB 상태 확인)"
+  description = "10-base 가 만든 노드 보안 그룹. 모든 노드그룹에 붙는다 (노드 간 통신)"
   type        = string
 }
 

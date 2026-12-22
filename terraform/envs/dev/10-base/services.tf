@@ -68,7 +68,7 @@ resource "aws_route53_record" "ses_dkim" {
 locals {
   # 도메인 그대로는 와치냥 Web, maemusae. 는 매무새가 쓴다
   service_domain = "maemusae.${var.ses_domain}"
-  # 한 인증서에 이름을 더하면 새로 만들어져 ARN 이 바뀐다. Traefik 이 ARN 을 적어 두고 있어 따로 만든다
+  # 한 인증서에 이름을 더하면 새로 만들어져 ARN 이 바뀐다. ALB Ingress 가 ARN 을 적어 두고 있어 따로 만든다
   certificate_domains = var.ses_domain != "" && var.route53_zone_id != "" ? [var.ses_domain, local.service_domain] : []
 }
 

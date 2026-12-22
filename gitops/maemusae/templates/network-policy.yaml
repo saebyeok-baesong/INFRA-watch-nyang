@@ -1,5 +1,5 @@
 # 부르는 곳만 연다. 새로 부르는 곳이 생기면 여기에 더한다. kubelet 의 상태 확인은 같은 노드에서 와서 막히지 않는다
-# Traefik 과 ALB(퍼블릭 서브넷)는 /api 와 /, web 은 /api 프록시, Alloy(monitoring)는 지표와 /health/ready 탐침
+# ALB(퍼블릭 서브넷)는 /api 와 /, web 은 /api 프록시, Alloy(monitoring)는 지표와 /health/ready 탐침
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,8 +10,6 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: traefik }
         {{- range .Values.albSubnetCidrs }}
         - ipBlock: { cidr: {{ . }} }
         {{- end }}
@@ -32,8 +30,6 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: traefik }
         {{- range .Values.albSubnetCidrs }}
         - ipBlock: { cidr: {{ . }} }
         {{- end }}

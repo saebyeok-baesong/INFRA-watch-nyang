@@ -166,7 +166,7 @@ wait_dns_records() {
   done
 }
 
-# Terraform 밖에서 생긴 AWS 리소스(NLB, EBS)를 남기지 않게 지운다. NLB 는 LB Controller 가 살아 있을 때 지워야 따라 지워진다
+# Terraform 밖에서 생긴 AWS 리소스(ALB, EBS)를 남기지 않게 지운다. ALB 는 LB Controller 가 살아 있을 때 지워야 따라 지워진다
 drain() {
   if kubectl get crd applications.argoproj.io >/dev/null 2>&1; then
     # Argo CD 가 지운 Service 를 되살리지 않게 앱부터 지운다.

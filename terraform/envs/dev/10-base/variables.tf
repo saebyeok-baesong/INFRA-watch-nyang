@@ -35,17 +35,6 @@ variable "public_subnets" {
   }
 }
 
-variable "nlb_availability_zone" {
-  description = "Traefik 의 NLB 를 둘 AZ. gitops/apps/traefik.yaml 의 aws-load-balancer-subnets 와 같아야 한다"
-  type        = string
-  default     = "ap-northeast-2a"
-
-  validation {
-    condition     = contains(keys(var.public_subnets), var.nlb_availability_zone)
-    error_message = "nlb_availability_zone 은 public_subnets 의 AZ 중 하나여야 한다."
-  }
-}
-
 variable "private_subnets" {
   description = "AZ => 프라이빗 서브넷 CIDR (노드)"
   type        = map(string)
@@ -281,7 +270,7 @@ variable "coretime_probe" {
     window_end   = string
   })
   default = {
-    # / 는 Traefik 과 web, /api/auth/terms 는 api 와 service DB 까지 지난다
+    # / 는 ALB 와 web, /api/auth/terms 는 api 와 service DB 까지 지난다
     paths        = ["/", "/api/auth/terms"]
     window_start = "14:10"
     window_end   = "17:25"

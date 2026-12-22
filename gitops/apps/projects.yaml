@@ -48,13 +48,11 @@ spec:
     - https://grafana.github.io/helm-charts
     - https://prometheus-community.github.io/helm-charts
     - https://stakater.github.io/stakater-charts
-    - https://traefik.github.io/charts
   destinations:
     - { server: https://kubernetes.default.svc, namespace: monitoring }
     # kube-prometheus-stack 이 CoreDNS, kubelet 지표용 Service 를 둔다
     - { server: https://kubernetes.default.svc, namespace: kube-system }
     - { server: https://kubernetes.default.svc, namespace: argocd }
     - { server: https://kubernetes.default.svc, namespace: reloader }
-    - { server: https://kubernetes.default.svc, namespace: traefik }
   clusterResourceWhitelist:
     - { group: "*", kind: "*" }

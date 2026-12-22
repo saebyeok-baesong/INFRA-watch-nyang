@@ -51,7 +51,7 @@ PR 의 Why 단락에서 옮겼습니다. 번호는 INFRA-watch-nyang PR 입니�
 
 | 항목 | 결정 | 다시 볼 때 |
 | --- | --- | --- |
-| 가용 영역 | 매무새(app 노드, NLB)는 2a, 와치냥(ops 노드)과 관측(platform 노드), NAT 는 2c 에 둔다. 2a 가 멈춰도 와치냥이 Discord 로 알릴 수 있게 한다. 2c 가 멈추면 매무새의 메일과 AI 분석이 안 된다. 매무새가 밖으로 보내는 트래픽에는 AZ 간 전송 요금이 붙는다 | 운영 트래픽을 받을 때 NAT 를 2a 에도 두고 app 노드를 2c 에도 둔다 |
+| 가용 영역 | 매무새(app 노드)는 2a, ALB 는 2a 와 2c 에 걸치고, 와치냥(ops 노드)과 관측(platform 노드), NAT 는 2c 에 둔다. 2a 가 멈춰도 와치냥이 Discord 로 알릴 수 있게 한다. 2c 가 멈추면 매무새의 메일과 AI 분석이 안 된다. 매무새가 밖으로 보내는 트래픽에는 AZ 간 전송 요금이 붙는다 | 운영 트래픽을 받을 때 NAT 를 2a 에도 두고 app 노드를 2c 에도 둔다 |
 | NAT | NAT Gateway 는 코어타임에만, EIP 는 상시. 서울 단가(Pricing API 조회값)는 NAT $0.059/h, 공인 IPv4 $0.005/h 다. 상시면 월 약 $46.7, 코어타임 NAT(평일 22일 x 4시간) + 상시 EIP 면 월 약 $8.8 이다. 데이터 처리 요금은 뺀 값이다. 출구 IP 는 EIP 가 붙잡고 있어 매일 같다. NAT 를 상시로 둔 사례(nerd-nam)는 EKS 와 NLB 를 남기는 구조였고, 여기는 EKS 를 매일 지워서 해당하지 않는다 | 코어타임 밖에 노드나 다른 private 리소스가 외부로 나가야 하면 NAT 를 10-base 로 옮긴다 |
 | 코어타임 | 평일 13:40-17:30 KST. EKS 생성에 15분 안팎이 걸려 14:00 부터 쓸 수 있게 일찍 올린다. 정리 cron 이 30분마다 돌아 17:35 전후에 내려간다 | 팀 일정이 바뀌면 `eks.sh` 의 `UP_AT`, `CORE_END` 와 `eks.yml` 의 올리기 cron, Decide action 의 비교 문자열을 함께 바꾼다 |
 | 도메인 | `watchnyang.click`(Route53 영역 `Z09189762Q0STGW9W606H`)을 쓴다. 변수 `route53_zone_id`, `ses_domain` 이 채워져 ExternalDNS, SES 도메인과 DKIM, ACM 인증서가 있다(#15, #17). 매무새는 `maemusae.watchnyang.click` 으로 옮겼고(#83), `watchnyang.click` 은 와치냥 Web 자리로 비워 둔다 | 와치냥 Web 을 배포할 때 `watchnyang.click` 을 연결한다 |

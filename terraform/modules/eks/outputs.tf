@@ -11,7 +11,7 @@ output "cluster_certificate_authority_data" {
 }
 
 output "cluster_security_group_id" {
-  description = "EKS 가 만든 클러스터 보안 그룹. LB Controller 가 NLB 규칙을 이 그룹에 넣는다"
+  description = "EKS 가 만든 클러스터 보안 그룹. LB Controller 가 ALB 규칙을 이 그룹에 넣는다"
   value       = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
 }
 

@@ -46,7 +46,7 @@ output "route53_zone_id" {
 }
 
 output "certificate_arns" {
-  description = "도메인 => ACM 인증서. Traefik NLB 의 TLS 리스너는 매무새 도메인의 것을 쓴다"
+  description = "도메인 => ACM 인증서. gitops/maemusae 의 alb.certificateArns 에 둘 다 넣는다"
   value       = { for i, domain in local.certificate_domains : domain => aws_acm_certificate_validation.this[i].certificate_arn }
 }
 

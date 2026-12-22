@@ -36,7 +36,7 @@ terraform/
 | §2.1 private 기본 경로 `0.0.0.0/0 → NAT` | 20-eks | `aws_route.private_nat` |
 | §2.1 S3 Gateway Endpoint (private 라우팅 테이블) | 10-base | `aws_vpc_endpoint.s3` |
 | §2.3 EKS cluster SG | 20-eks | EKS 가 클러스터를 만들 때 자동으로 만든다 |
-| §2.3 EKS node SG (노드 간, NLB 헬스체크) | 10-base | `aws_security_group.node` 와 규칙 3개. 20-eks 가 노드에 붙인다 |
+| §2.3 EKS node SG (노드 간) | 10-base | `aws_security_group.node` 와 규칙 2개. 20-eks 가 노드에 붙인다 |
 | §2.3 RDS SG (5432 from node SG) | 10-base | `aws_security_group.rds`, `aws_vpc_security_group_ingress_rule.rds_from_node` |
 | §3.1 클러스터, private 2a+2c | 20-eks | `modules/eks/main.tf` `aws_eks_cluster.this` |
 | §3.1 Access Entry | 20-eks | `access_config` (API 모드), `aws_eks_access_entry.admin`, `aws_eks_access_policy_association.admin`, 팀원은 `aws_eks_access_entry.rbac` (변수 `rbac_groups`, 쿠버네티스 그룹만. 권한은 gitops Role) |
@@ -157,7 +157,7 @@ ECR push 역할에 이 권한을 더하지 않고 역할을 따로 둔 이유는
 
 **Pod Identity 역할은 10-base 에, 연결은 20-eks 에 있습니다.** 역할은 IAM 이라 클러스터와 상관없이 무료로 남겨 둘 수 있습니다. 매일 다시 만들지 않으니 ARN 이 그대로이고, 보안팀이 리뷰한 정책과 CloudTrail 기록이 이어집니다. 비밀 읽기 역할의 정책은 10-base 의 RDS 마스터 비밀 ARN 을 써서 같은 층에 있는 편이 단순합니다. 연결은 클러스터가 있어야 만들 수 있어서 20-eks 에 둡니다.
 
-**노드 보안 그룹은 10-base 에 있습니다.** RDS 보안 그룹이 노드그룹 역할 그룹 ID 를 참조하는데, 클러스터와 함께 만들면 ID 가 매일 바뀝니다. 이 그룹이 자원 정리 문서 §2.3 의 EKS node SG 입니다. 노드 간 통신(자기 참조)과 NLB 가 있는 퍼블릭 서브넷 2a 의 헬스체크를 받습니다. 퍼블릭 2c 는 열지 않습니다. 20-eks 는 시작 템플릿에 이 그룹과 EKS 클러스터 보안 그룹을 함께 넣습니다. 시작 템플릿에 보안 그룹을 지정하면 EKS 가 클러스터 보안 그룹을 붙이지 않아서입니다. VPC CNI 기본 설정에서 Pod 는 노드 ENI 의 보안 그룹을 쓰므로, 노드의 Pod 가 RDS 5432 에 닿습니다. RDS 는 노드 보안 그룹이 아니라 노드그룹 역할 그룹(`<이름>-eks-node-app`, `<이름>-eks-node-ops`)에서 오는 연결만 받습니다. RDS 마다 보안 그룹이 따로라 service 는 app 노드, ops 는 ops 노드에서만 닿습니다. 서비스 쪽(app 노드의 api)이 뚫려도 ops DB(장애 이력, 보안 점검 결과, LiteLLM 키와 예산)로 가는 네트워크 경로가 없습니다. 그래서 DB 를 쓰는 Pod 는 그 DB 의 노드그룹에 `nodeSelector` 로 고정합니다. 노드 보안 그룹에는 `kubernetes.io/cluster/<이름>` 태그를 달지 않습니다. LB Controller 는 그 태그가 붙은 그룹 하나에 NLB 규칙을 넣는데, 그 자리는 EKS 클러스터 보안 그룹입니다.
+**노드 보안 그룹은 10-base 에 있습니다.** RDS 보안 그룹이 노드그룹 역할 그룹 ID 를 참조하는데, 클러스터와 함께 만들면 ID 가 매일 바뀝니다. 이 그룹이 자원 정리 문서 §2.3 의 EKS node SG 입니다. 노드 간 통신(자기 참조)만 받습니다. ALB 는 Pod IP 로 보내고, LB Controller 가 EKS 클러스터 보안 그룹에 ALB 보안 그룹을 허용하는 규칙을 직접 넣습니다. 20-eks 는 시작 템플릿에 이 그룹과 EKS 클러스터 보안 그룹을 함께 넣습니다. 시작 템플릿에 보안 그룹을 지정하면 EKS 가 클러스터 보안 그룹을 붙이지 않아서입니다. VPC CNI 기본 설정에서 Pod 는 노드 ENI 의 보안 그룹을 쓰므로, 노드의 Pod 가 RDS 5432 에 닿습니다. RDS 는 노드 보안 그룹이 아니라 노드그룹 역할 그룹(`<이름>-eks-node-app`, `<이름>-eks-node-ops`)에서 오는 연결만 받습니다. RDS 마다 보안 그룹이 따로라 service 는 app 노드, ops 는 ops 노드에서만 닿습니다. 서비스 쪽(app 노드의 api)이 뚫려도 ops DB(장애 이력, 보안 점검 결과, LiteLLM 키와 예산)로 가는 네트워크 경로가 없습니다. 그래서 DB 를 쓰는 Pod 는 그 DB 의 노드그룹에 `nodeSelector` 로 고정합니다. 노드 보안 그룹에는 `kubernetes.io/cluster/<이름>` 태그를 달지 않습니다. LB Controller 는 그 태그가 붙은 그룹 하나에 NLB 규칙을 넣는데, 그 자리는 EKS 클러스터 보안 그룹입니다.
 
 **NAT Gateway 는 20-eks 에, EIP 는 10-base 에 있습니다.** [결정 기록](decisions.md)의 NAT 행을 보세요. 노드그룹은 NAT 경로가 생긴 뒤 만듭니다. 노드가 부팅하며 ECR 과 외부에서 이미지를 받아야 해서입니다. `node_subnet_ids_by_az` 를 경로 ID 를 거쳐 넘겨 노드그룹만 기다리게 하고, 컨트롤 플레인은 그동안 먼저 만들어집니다.
 
@@ -173,7 +173,7 @@ ECR push 역할에 이 권한을 더하지 않고 역할을 따로 둔 이유는
 
 **ExternalDNS 는 `policy=sync` 입니다.** 기본값 `upsert-only` 는 Service 를 지워도 레코드를 남깁니다. `eks.sh down` 은 Service 를 지운 뒤 ExternalDNS 소유 TXT 레코드가 영역에서 사라질 때까지 기다리고 나서 30-platform 을 지웁니다.
 
-**NLB 경보는 미리 만들 수 없습니다.** NLB 는 Traefik Service 를 보고 LB Controller 가 매일 새로 만들어서, 이름과 ARN 을 Terraform 이 모릅니다. NLB 지표 경보가 필요하면 Prometheus 규칙이나 Alertmanager 로 겁니다.
+**ALB 경보는 미리 만들 수 없습니다.** ALB 는 매무새 Ingress 를 보고 LB Controller 가 매일 새로 만들어서, ARN 을 Terraform 이 모릅니다. ALB 지표 경보가 필요하면 Prometheus 규칙이나 Alertmanager 로 겁니다.
 
 ## Prometheus 데이터 볼륨
 
@@ -397,7 +397,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | §6 ECR 이미지 FE, BE, webhook, worker, approvals, migrate | `web`, `api`(SERVICE-maemusae 가 push), `ops`(OPS 가 push), `ops-web`(SERVICE-watch-nyang 이 push), `guardrail`(SECURITY-watch-nyang 이 push) 5개 | migrate 는 api 이미지로 `alembic upgrade head` 를 돌려 따로 두지 않는다. OPS 는 이미지 하나에 진입점 api, worker, approvals 를 둔다. [결정 기록](decisions.md) 참고 |
 | §6 Secrets Manager 에 OpenAI 키, Discord 웹훅, DB 접속 정보 | `maemusae/openai`, `maemusae/discord`(봇 토큰), `maemusae/github-rollback-app`(롤백 App 의 ID, 설치 ID, private key 를 담은 JSON)와 RDS 마스터 비밀 | 승인 봇에는 웹훅 대신 봇 토큰을 둔다. 웹훅은 경보 채널용 `maemusae/discord-alerts-webhook` 하나만 둔다. 롤백 App 은 approvals 가 INFRA 에 PR 을 열고 merge 할 때 쓴다 |
 | 문서에 없음 | private 버킷의 `security-scans/`, 저장소별 스캔 업로드 역할, `ops-worker` 의 읽기 권한 | 위 "보안 스캔 업로드" |
-| §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "NLB 경보는 미리 만들 수 없습니다" |
+| §6 CloudWatch NLB 지표 | RDS 경보만 만든다 | 위 "ALB 경보는 미리 만들 수 없습니다" |
 | §6 CloudWatch 로그 그룹 | Discord 경보 Lambda 의 로그 그룹 하나(14일)만 만든다 | 앱과 플랫폼 로그는 Loki 로 간다. 컨트롤 플레인 로그는 매일 지우는 클러스터라 끈다 |
 | §5.1 RDS x3 (security, incident, service) | RDS 2개. 둘 다 코어타임에만 켜고, ops 안에 watchnyang, litellm DB 를 둔다. infra_incident, security 는 watchnyang 안의 스키마다 | [결정 기록](decisions.md)의 RDS 대수 행 참고 |
 | §5.2 S3 uploads, loki 와 CloudTrail 버킷 | S3 2개. public 과, 접두사(`mms/`, `loki/`, `cloudtrail/`, `security-scans/`)로 나눈 private | 위 "S3 버킷" |
@@ -431,9 +431,9 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | --- | --- |
 | `api` Deployment, Service, ServiceAccount | 8000. 서비스 계정 `api` 에 Pod Identity(`pod_identities.api`)가 붙어 S3 를 키 없이 쓴다 |
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
-| NetworkPolicy 2개(`api`, `web`) | `api` 는 Traefik, ALB 가 놓일 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 Traefik 과 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
+| NetworkPolicy 2개(`api`, `web`) | `api` 는 ALB 가 놓인 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
-| Ingress (traefik) | `/api` → api, `/` → web. `/metrics`, `/health`, `/docs` 는 밖에 열지 않는다 |
+| Ingress `maemusae-alb` (alb) | 인터넷용 ALB(2a, 2c), HTTPS(ACM), http→https, WAF(기록만). `watchnyang.click` 은 매무새로 302, 나머지는 `/api` → api, `/` → web. Route53 레코드는 `alb.hostnames` 로 ExternalDNS 가 만든다 |
 | SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
 
 앱 Pod 는 모두 `role=app` 노드에 뜹니다(nodeSelector, toleration). 도메인과 SES 가 없어 `APP_ENV=dev` 로 띄웁니다. production 은 https 쿠키, 운영 도메인, SMTP 가 없으면 시작하지 않습니다.
