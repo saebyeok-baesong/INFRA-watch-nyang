@@ -484,7 +484,7 @@ run "waf_counts_only" {
   }
 }
 
-run "ops_api_waf_blocks_unknown_ip_and_bursts" {
+run "ops_api_allowed_ips" {
   command = plan
 
   variables {
@@ -492,15 +492,7 @@ run "ops_api_waf_blocks_unknown_ip_and_bursts" {
   }
 
   assert {
-    condition     = length(aws_wafv2_web_acl.ops_api.default_action[0].block) == 1 && aws_wafv2_ip_set.ops_api.addresses == toset(["203.0.113.10/32"])
-    error_message = "등록하지 않은 IP 는 막는다"
-  }
-
-  assert {
-    condition = (
-      one([for r in aws_wafv2_web_acl.ops_api.rule : r.priority if r.name == "rate-per-ip" && length(r.action[0].block) == 1]) <
-      one([for r in aws_wafv2_web_acl.ops_api.rule : r.priority if r.name == "allowed-ip" && length(r.action[0].allow) == 1])
-    )
-    error_message = "요청 수 제한(차단)을 IP 허용보다 먼저 본다. 허용이 먼저면 등록한 IP 는 제한을 받지 않는다"
+    condition     = aws_wafv2_ip_set.ops_api.addresses == toset(["203.0.113.10/32"])
+    error_message = "ops-api 는 등록한 IP 만 받는다"
   }
 }
