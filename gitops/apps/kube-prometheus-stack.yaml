@@ -152,6 +152,7 @@ spec:
               {{- if eq .CommonLabels.namespace "maemusae" }}매무새
               {{- else if eq .CommonLabels.namespace "watchnyang" }}와치냥
               {{- else if eq .CommonLabels.kind "security" }}보안
+              {{- else if eq .CommonLabels.kind "external" }}외부
               {{- else if eq .CommonLabels.namespace "monitoring" }}모니터링
               {{- else }}클러스터
               {{- end }}
