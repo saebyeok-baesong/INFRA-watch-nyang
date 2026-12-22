@@ -8,7 +8,7 @@ data:
   watchnyang-ops.json: |
     {
       "uid": "watchnyang-ops",
-      "title": "와치냥 OPS (장애 처리 시간)",
+      "title": "와치냥 파이프라인",
       "tags": [
         "watchnyang"
       ],
@@ -19,8 +19,21 @@ data:
         "to": "now"
       },
       "refresh": "5m",
-      "description": "경보 시작부터 분석 완료(Discord 카드 발송 뒤)까지. OPS worker 의 inf.incident.closed 로그 infra.elapsed_sec",
+      "description": "와치냥이 이벤트와 텔레메트리를 받고, 장애를 처리하고, 의존성이 살아 있는지 본다. 장애 처리 시간은 경보 시작부터 분석 완료(Discord 카드 발송 뒤)까지. OPS worker 의 inf.incident.closed 로그 infra.elapsed_sec",
       "panels": [
+        {
+          "id": 100,
+          "type": "row",
+          "title": "장애 처리 시간",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 0
+          },
+          "panels": []
+        },
         {
           "id": 1,
           "type": "stat",
@@ -33,7 +46,7 @@ data:
             "h": 5,
             "w": 6,
             "x": 0,
-            "y": 0
+            "y": 1
           },
           "fieldConfig": {
             "defaults": {
@@ -76,7 +89,7 @@ data:
             "h": 5,
             "w": 6,
             "x": 6,
-            "y": 0
+            "y": 1
           },
           "fieldConfig": {
             "defaults": {
@@ -119,7 +132,7 @@ data:
             "h": 5,
             "w": 6,
             "x": 12,
-            "y": 0
+            "y": 1
           },
           "fieldConfig": {
             "defaults": {
@@ -162,7 +175,7 @@ data:
             "h": 5,
             "w": 6,
             "x": 18,
-            "y": 0
+            "y": 1
           },
           "fieldConfig": {
             "defaults": {
@@ -205,7 +218,7 @@ data:
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 5
+            "y": 6
           },
           "fieldConfig": {
             "defaults": {
@@ -252,7 +265,7 @@ data:
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 13
+            "y": 14
           },
           "fieldConfig": {
             "defaults": {
@@ -292,6 +305,451 @@ data:
               "expr": "max by (incident_id) (max_over_time({namespace=\"watchnyang\"} |= `inf.incident.closed` | json event_name, incident_id, elapsed=\"infra.elapsed_sec\" | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]))",
               "queryType": "instant",
               "format": "table"
+            }
+          ]
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "수신",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 24
+          },
+          "panels": []
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "받은 이벤트 (1시간)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 25
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (service) (increase(ingest_events_total{job=\"ops-api\"}[1h]))",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "거부한 이벤트 (1시간)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 25
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (service, reason) (increase(ingest_rejected_total{job=\"ops-api\"}[1h]))",
+              "legendFormat": "{{service}} {{reason}}"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "받은 텔레메트리 (1시간)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 33
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (signal) (increase(ingest_telemetry_records_total{job=\"ops-api\"}[1h]))",
+              "legendFormat": "{{signal}}"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "type": "timeseries",
+          "title": "넘긴 텔레메트리 (1시간)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 33
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (outcome) (increase(ingest_telemetry_forwarded_total{job=\"ops-api\"}[1h]))",
+              "legendFormat": "{{outcome}}"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "type": "timeseries",
+          "title": "1분 요약 마지막 수신 뒤 경과",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 33
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 300
+                  }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - max by (service) (service_http_summary_received_timestamp_seconds{job=\"ops-api\"})",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "type": "row",
+          "title": "처리",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 41
+          },
+          "panels": []
+        },
+        {
+          "id": 15,
+          "type": "timeseries",
+          "title": "큐",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 42
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(ops_queue_waiting{job=\"ops-api\"})",
+              "legendFormat": "대기"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(ops_queue_in_progress{job=\"ops-api\"})",
+              "legendFormat": "처리 중"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "dead letter",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 42
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(ops_queue_dead_letters{job=\"ops-api\"})",
+              "legendFormat": "dead letter"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "받은 장애 (1시간)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 42
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum by (deduplicated) (increase(ops_incidents_received_total{job=\"ops-api\"}[1h]))",
+              "legendFormat": "중복 {{deduplicated}}"
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "type": "row",
+          "title": "의존성",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 50
+          },
+          "panels": []
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "의존성 (1 정상, 0 실패)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 51
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "max": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "min by (name) (dependency_up{job=\"ops-api\"})",
+              "legendFormat": "{{name}}"
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "type": "timeseries",
+          "title": "Loki 훑기 마지막 실행 뒤 경과",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 51
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(loki_sweep_age_seconds{job=\"ops-api\"})",
+              "legendFormat": "경과"
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "type": "timeseries",
+          "title": "통합 API 수집 (1 정상, 0 실패)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 51
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "max": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "min(up{job=\"ops-api\"})",
+              "legendFormat": "ops-api"
             }
           ]
         }
