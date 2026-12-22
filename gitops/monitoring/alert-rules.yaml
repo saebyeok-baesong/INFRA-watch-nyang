@@ -87,7 +87,7 @@ spec:
             impact: "아직 동작합니다. 한도를 넘으면 강제로 재시작됩니다"
             action: "Grafana 에서 메모리 추이를 보고 한도를 늘릴지 정하세요"
 ---
-# 보안 경보. 통합 API 가 연 사건과 받은 보안 이벤트를 센다. kind 가 security 이면 OPS 가 아니라 Discord 로 간다
+# 보안 경보. 통합 API 가 연 사건과 받은 보안 이벤트를 센다. kind 가 security 이면 OPS 가 아니라 Discord 보안 채널로 간다
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -133,6 +133,23 @@ spec:
     - secretKey: url
       remoteRef:
         key: maemusae/discord-alerts-webhook
+---
+# 보안 경보(kind=security) 채널. maemusae/discord-security-webhook 은 웹훅 URL 문자열 그대로
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alertmanager-discord-security
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: aws
+  target:
+    name: alertmanager-discord-security
+  data:
+    - secretKey: url
+      remoteRef:
+        key: maemusae/discord-security-webhook
 ---
 # 통합 API(OPS ALERTMANAGER_TOKEN)와 같은 값
 apiVersion: external-secrets.io/v1
