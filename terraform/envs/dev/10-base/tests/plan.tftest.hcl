@@ -439,17 +439,35 @@ run "rds_az_must_be_db_subnet" {
 run "waf_counts_only" {
   command = plan
 
+  override_resource {
+    target          = aws_wafv2_ip_set.ops_api
+    override_during = plan
+    values = {
+      arn = "arn:aws:wafv2:ap-northeast-2:123456789012:regional/ipset/watchnyang-ops-api/x"
+    }
+  }
+
   assert {
     condition = alltrue([
       for r in aws_wafv2_web_acl.alb.rule :
       length(r.statement[0].managed_rule_group_statement) == 1 ? length(r.override_action[0].count) == 1 : length(r.action[0].count) == 1
+      if !startswith(r.name, "ops-api-")
     ])
-    error_message = "로그로 정상 요청이 걸리는지 확인하기 전에는 WAF 가 요청을 막지 않는다"
+    error_message = "로그로 정상 요청이 걸리는지 확인하기 전에는 WAF 가 매무새 요청을 막지 않는다"
   }
 
   assert {
-    condition     = length(aws_wafv2_web_acl.alb.default_action[0].allow) == 1 && length(aws_wafv2_web_acl.alb.rule) == 4
-    error_message = "관리형 규칙 그룹 3개와 IP 별 요청 수 규칙 1개. 걸리지 않은 요청은 통과한다"
+    condition     = length(aws_wafv2_web_acl.alb.default_action[0].allow) == 1 && length(aws_wafv2_web_acl.alb.rule) == 6
+    error_message = "ops-api 차단 규칙 2개, 관리형 규칙 그룹 3개, IP 별 요청 수 규칙 1개. 걸리지 않은 요청은 통과한다"
+  }
+
+  assert {
+    condition = alltrue([
+      for r in aws_wafv2_web_acl.alb.rule :
+      length(r.action[0].block) == 1 && r.priority < 10
+      if startswith(r.name, "ops-api-")
+    ])
+    error_message = "ops-api 규칙은 막고, 기록만 하는 규칙보다 먼저 본다"
   }
 
   assert {
