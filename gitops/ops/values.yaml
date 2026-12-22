@@ -1,4 +1,4 @@
-# 밖에서 장애 이벤트와 보안 결과를 받는 ALB. 값은 10-base output ops_api_waf_web_acl_arn, certificate_arns["ops-api.watchnyang.click"]
+# 밖에서 장애 이벤트, 서비스 이벤트(1분 요약), 보안 결과를 받는 ALB. 값은 10-base output ops_api_waf_web_acl_arn, certificate_arns["ops-api.watchnyang.click"]
 alb:
   hostname: ops-api.watchnyang.click
   certificateArn: ""
