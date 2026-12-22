@@ -46,7 +46,7 @@ output "route53_zone_id" {
 }
 
 output "certificate_arns" {
-  description = "도메인 => ACM 인증서. gitops/maemusae 의 alb.certificateArns 에 둘 다 넣는다"
+  description = "도메인 => ACM 인증서. gitops/maemusae 의 alb.certificateArns 에 앞의 둘, gitops/ops 의 alb.certificateArn 에 ops-api 를 넣는다"
   value       = { for i, domain in local.certificate_domains : domain => aws_acm_certificate_validation.this[i].certificate_arn }
 }
 
@@ -114,4 +114,9 @@ output "secret_reader_role_arns" {
 
 output "app_secret_names" {
   value = [for s in aws_secretsmanager_secret.app : s.name]
+}
+
+output "ops_api_waf_web_acl_arn" {
+  description = "gitops/ops 의 alb.wafAclArn 에 적을 값"
+  value       = aws_wafv2_web_acl.ops_api.arn
 }
