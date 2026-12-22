@@ -19,7 +19,7 @@ locals {
   service_secrets = {
     maemusae   = ["maemusae/api", "maemusae/smtp", "maemusae/openai", "maemusae/litellm", "services/maemusae/llm-key", "watchnyang/maemusae-ingest-token"]
     watchnyang = ["watchnyang/openai", "watchnyang/litellm", "watchnyang/ops-llm-key", "watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token", "maemusae/discord", "maemusae/github-rollback-app"]
-    platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook", "watchnyang/alertmanager-token"]
+    platform   = ["maemusae/argocd", "maemusae/grafana", "maemusae/discord-alerts-webhook", "maemusae/discord-security-webhook", "watchnyang/alertmanager-token"]
   }
 }
 
