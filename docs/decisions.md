@@ -44,6 +44,7 @@ PR 의 Why 단락에서 옮겼습니다. 번호는 INFRA-watch-nyang PR 입니�
 | 2026-12-21 | 매무새 api 의 로그, 트레이스, 지표를 OTel SDK 로 통합 API(`/otlp`)에 보낸다. 통합 API 는 DB 에 먼저 쓰고 지표만 Prometheus OTLP 수신기로 넘긴다. Alloy 는 거치지 않는다 | 1분 요약처럼 필드를 늘릴 때마다 세 저장소를 고치지 않는다. Loki 는 14일 뒤 근거가 사라지고 트레이스가 없다. Prometheus 가 OTLP 를 직접 받는다 | #108, #109, SPEC #14 |
 | 2026-12-21 | `inf_telemetry` 는 받은 날로 파티션을 나누고 30일 보관한다. 만들고 지우기는 소유자 계정의 CronJob `ops-partitions` 가 매일 한다 | 앱 계정(`ingest_app`)에 표를 지울 권한을 주지 않는다. 사흘 앞까지 만들어 두어 하루 이틀 빠져도 수신이 멈추지 않는다 | #107 |
 | 2026-12-21 | 매무새 OTLP 로그는 보안팀이 마스킹을 확인할 때까지 `OTEL_LOGS_EXPORTER=none` 으로 둔다. 트레이스는 100% 보낸다. `service.version` 은 이미지 digest 앞 12자다 | 마스킹은 매무새와 통합 API 가 같은 규칙으로 두 번 하지만 규칙 확인은 보안팀 몫이다. `APP_COMMIT` 은 배포 설정에 없다 | #109 |
+| 2026-12-22 | #122 의 ops-api 전용 ALB 를 되돌려 ALB 를 `watchnyang` 하나로 합친다. 매무새와 ops-api 는 IngressGroup `watchnyang` 으로 같은 ALB 를 쓰고, WAF 도 매무새 ACL 하나에서 Host 가 `ops-api.watchnyang.click` 인 요청만 등록한 IP 와 요청 수로 막는다 | 입구를 하나로 본다. ALB 하나 값이 줄고, 코어타임 운영으로 ALB 는 어차피 매일 새로 만든다. 받아들인 위험: 매무새 사용자를 위해 HTTP 80 을 열고 https 로 넘기므로, ops-api 를 http 로 잘못 부르면 토큰이 한 번 평문으로 지난다. 보내는 쪽은 https 만 쓴다 | #122 되돌림 |
 
 ## 운영 결정
 
