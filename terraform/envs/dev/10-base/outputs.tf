@@ -52,7 +52,7 @@ output "certificate_arns" {
 
 output "waf_web_acl_arn" {
   description = "ALB Ingress 의 alb.ingress.kubernetes.io/wafv2-acl-arn 에 적을 값"
-  value       = aws_wafv2_web_acl.alb.arn
+  value       = aws_wafv2_web_acl.alb["watchnyang-edge"].arn
 }
 
 # 아래는 gitops values 와 다른 레포 CI 설정에 옮겨 적을 값이다
