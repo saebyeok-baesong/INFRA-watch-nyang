@@ -1,11 +1,11 @@
-# 레코드는 alb.hostnames 로만 만든다. ops-api Ingress(gitops/ops)도 같은 ALB 를 쓰고, ALB 공통 설정은 여기에만 둔다
+# 레코드는 alb.hostnames 로만 만든다. ops-api Ingress(gitops/ops)도 같은 ALB 를 쓴다. ALB 공통 설정은 두 Ingress 에 같은 값으로 둔다
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: maemusae-alb
   annotations:
-    alb.ingress.kubernetes.io/group.name: watchnyang
-    alb.ingress.kubernetes.io/load-balancer-name: watchnyang
+    alb.ingress.kubernetes.io/group.name: watchnyang-edge
+    alb.ingress.kubernetes.io/load-balancer-name: watchnyang-edge
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/subnets: maemusae-public-ap-northeast-2a,maemusae-public-ap-northeast-2c

@@ -45,6 +45,7 @@ PR 의 Why 단락에서 옮겼습니다. 번호는 INFRA-watch-nyang PR 입니�
 | 2026-12-21 | `inf_telemetry` 는 받은 날로 파티션을 나누고 30일 보관한다. 만들고 지우기는 소유자 계정의 CronJob `ops-partitions` 가 매일 한다 | 앱 계정(`ingest_app`)에 표를 지울 권한을 주지 않는다. 사흘 앞까지 만들어 두어 하루 이틀 빠져도 수신이 멈추지 않는다 | #107 |
 | 2026-12-21 | 매무새 OTLP 로그는 보안팀이 마스킹을 확인할 때까지 `OTEL_LOGS_EXPORTER=none` 으로 둔다. 트레이스는 100% 보낸다. `service.version` 은 이미지 digest 앞 12자다 | 마스킹은 매무새와 통합 API 가 같은 규칙으로 두 번 하지만 규칙 확인은 보안팀 몫이다. `APP_COMMIT` 은 배포 설정에 없다 | #109 |
 | 2026-12-22 | #122 의 ops-api 전용 ALB 를 되돌려 ALB 를 `watchnyang` 하나로 합친다. 매무새와 ops-api 는 IngressGroup `watchnyang` 으로 같은 ALB 를 쓰고, WAF 도 매무새 ACL 하나에서 Host 가 `ops-api.watchnyang.click` 인 요청만 등록한 IP 와 요청 수로 막는다 | 입구를 하나로 본다. ALB 하나 값이 줄고, 코어타임 운영으로 ALB 는 어차피 매일 새로 만든다. 받아들인 위험: 매무새 사용자를 위해 HTTP 80 을 열고 https 로 넘기므로, ops-api 를 http 로 잘못 부르면 토큰이 한 번 평문으로 지난다. 보내는 쪽은 https 만 쓴다 | #122 되돌림 |
+| 2026-12-22 | 입구 ALB 와 WAF ACL 의 이름을 `watchnyang-edge` 로 바꾼다. `load-balancer-name` 은 ALB 를 만들 때만 쓰이고 ALB 는 IngressGroup 에 속하므로 IngressGroup 도 `watchnyang-edge` 로 바꿔 새 ALB 를 만든다. ACL 은 이름을 바꿀 수 없어 새로 만들어 옮긴 뒤 옛 `maemusae-alb` 를 지운다 | 같은 입구가 매무새와 통합 API 를 함께 지키므로 한 서비스의 이름을 달지 않는다. 받아들인 위험: 옛 ALB 가 지워지고 새 ALB 의 DNS 가 퍼질 때까지 매무새가 약 2분 멈춘다(#140 전환 때 17:56:55–17:58:38 KST). 클러스터, VPC, RDS 같은 다른 자원의 `var.name="maemusae"` 접두사는 그대로 둔다 | #140 |
 
 ## 운영 결정
 
