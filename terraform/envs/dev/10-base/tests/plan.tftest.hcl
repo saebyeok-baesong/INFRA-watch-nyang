@@ -358,8 +358,8 @@ run "with_domain" {
   }
 
   assert {
-    condition     = [for c in aws_acm_certificate.this : c.domain_name] == ["example.com", "maemusae.example.com"] && length(aws_acm_certificate_validation.this) == 2
-    error_message = "매무새와 와치냥 도메인마다 인증서를 따로 만든다"
+    condition     = [for c in aws_acm_certificate.this : c.domain_name] == ["example.com", "maemusae.example.com", "ops-api.example.com"] && length(aws_acm_certificate_validation.this) == 3
+    error_message = "와치냥, 매무새, ops-api 도메인마다 인증서를 따로 만든다"
   }
 
   assert {
@@ -463,5 +463,26 @@ run "waf_counts_only" {
   assert {
     condition     = startswith(aws_cloudwatch_log_group.waf.name, "aws-waf-logs-") && aws_cloudwatch_log_group.waf.retention_in_days == 14
     error_message = "WAF 로그 그룹은 aws-waf-logs- 로 시작하고 14일 보관한다"
+  }
+}
+
+run "ops_api_waf_blocks_unknown_ip_and_bursts" {
+  command = plan
+
+  variables {
+    ops_api_allowed_cidrs = ["203.0.113.10/32"]
+  }
+
+  assert {
+    condition     = length(aws_wafv2_web_acl.ops_api.default_action[0].block) == 1 && aws_wafv2_ip_set.ops_api.addresses == toset(["203.0.113.10/32"])
+    error_message = "등록하지 않은 IP 는 막는다"
+  }
+
+  assert {
+    condition = (
+      one([for r in aws_wafv2_web_acl.ops_api.rule : r.priority if r.name == "rate-per-ip" && length(r.action[0].block) == 1]) <
+      one([for r in aws_wafv2_web_acl.ops_api.rule : r.priority if r.name == "allowed-ip" && length(r.action[0].allow) == 1])
+    )
+    error_message = "요청 수 제한(차단)을 IP 허용보다 먼저 본다. 허용이 먼저면 등록한 IP 는 제한을 받지 않는다"
   }
 }

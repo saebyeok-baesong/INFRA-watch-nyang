@@ -128,7 +128,7 @@ RDS 2대(service, ops)는 코어타임에만 켭니다. 클러스터가 없는 �
 | `eks.sh connect argocd` | https://localhost:18443 | admin | `maemusae/argocd`. 고정 |
 | `eks.sh connect grafana` | http://localhost:13000 | admin | `maemusae/grafana`. 고정 |
 | `eks.sh connect db-service` | localhost:15432, DB `service` | maemusae | RDS 마스터 비밀. 7일마다 RDS 가 바꾼다 |
-| `eks.sh connect db-ops` | localhost:15433, DB `ops`(`incident`, `security`, `litellm`) | maemusae | 같음 |
+| `eks.sh connect db-ops` | localhost:15433, DB `watchnyang`(`infra_incident`, `security`, `langgraph`), `litellm` | maemusae | 같음 |
 
 DBeaver 는 PostgreSQL, SSL `require` 로 두고 비밀번호는 저장하지 않습니다. 매일 바뀌는 것은 노드 ID 와 클러스터 주소인데 `connect` 가 그때마다 찾습니다.
 

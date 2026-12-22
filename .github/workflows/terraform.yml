@@ -102,6 +102,7 @@ jobs:
       - if: steps.guard.outputs.skip != 'true'
         env:
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+          TF_VAR_ops_api_allowed_cidrs: ${{ vars.OPS_API_ALLOWED_CIDRS || '[]' }}
         run: terraform plan -input=false -lock=false -no-color
 
   apply:
@@ -142,4 +143,5 @@ jobs:
       - if: steps.guard.outputs.skip != 'true'
         env:
           TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+          TF_VAR_ops_api_allowed_cidrs: ${{ vars.OPS_API_ALLOWED_CIDRS || '[]' }}
         run: terraform apply -input=false -auto-approve -lock-timeout=5m
