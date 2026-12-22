@@ -1,6 +1,7 @@
-# 매무새 ALB 앞의 WAF. ALB 는 LB Controller 가 만들고 Ingress annotation 에 이 ARN 을 적어 붙인다.
+# ALB 앞의 WAF. ALB 는 LB Controller 가 만들고 Ingress annotation 에 이 ARN 을 적어 붙인다.
 # 클러스터를 지워도 ARN 과 로그가 남게 이 층에 둔다.
-# 모든 규칙은 기록만 한다(count). 공통 규칙은 8KB 가 넘는 본문을 막아 문서 올리기(10MB)가 실패할 수 있다.
+# ops-api 호스트는 막는다. 등록한 IP 만 받고, 그 IP 도 5분에 300번을 넘으면 막는다.
+# 나머지 규칙은 기록만 한다(count). 공통 규칙은 8KB 가 넘는 본문을 막아 문서 올리기(10MB)가 실패할 수 있다.
 # 로그에서 정상 요청이 걸리는 규칙을 확인하고 예외를 둔 뒤 차단으로 바꾼다
 locals {
   # 우선순위 순서. 이름은 AWS 관리형 규칙 그룹이다
@@ -13,11 +14,99 @@ locals {
 
 resource "aws_wafv2_web_acl" "alb" {
   name        = "${var.name}-alb"
-  description = "maemusae ALB. All rules count only"
+  description = "watchnyang ALB. ops-api host blocked except registered IPs, other rules count only"
   scope       = "REGIONAL"
 
   default_action {
     allow {}
+  }
+
+  rule {
+    name     = "ops-api-unregistered-ip"
+    priority = 1
+
+    action {
+      block {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          byte_match_statement {
+            search_string         = local.ops_api_domain
+            positional_constraint = "STARTS_WITH"
+
+            field_to_match {
+              single_header {
+                name = "host"
+              }
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+
+        statement {
+          not_statement {
+            statement {
+              ip_set_reference_statement {
+                arn = aws_wafv2_ip_set.ops_api.arn
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "ops-api-unregistered-ip"
+      sampled_requests_enabled   = false
+    }
+  }
+
+  rule {
+    name     = "ops-api-rate-per-ip"
+    priority = 2
+
+    action {
+      block {}
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = 300
+        evaluation_window_sec = 300
+        aggregate_key_type    = "IP"
+
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = local.ops_api_domain
+            positional_constraint = "STARTS_WITH"
+
+            field_to_match {
+              single_header {
+                name = "host"
+              }
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "ops-api-rate-per-ip"
+      sampled_requests_enabled   = false
+    }
   }
 
   dynamic "rule" {
