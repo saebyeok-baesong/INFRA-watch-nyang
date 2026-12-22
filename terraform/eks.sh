@@ -311,9 +311,8 @@ connect() {
       log "http://localhost:13000  user admin"
       exec kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 13000:80 ;;
     db-service | db-ops)
-      db="$NAME-${target#db-}"
-      local port=15432 role=app
-      [[ $target == db-ops ]] && port=15433 role=ops
+      local db="$NAME-service" database=service port=15432 role=app
+      [[ $target == db-ops ]] && db=watchnyang-ops database=watchnyang port=15433 role=ops
       read -r host secret < <(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$db" \
         --query 'DBInstances[0].[Endpoint.Address,MasterUserSecret.SecretArn]' --output text)
       node="$(aws ec2 describe-instances --region "$REGION" \
@@ -323,7 +322,7 @@ connect() {
       [[ $node == i-* ]] || die "no $role node: DB is reachable only while the cluster is up"
       # RDS 가 7일마다 바꾸는 마스터 비밀번호. DBeaver 에 저장하지 않고 접속할 때마다 붙여 넣는다
       aws secretsmanager get-secret-value --region "$REGION" --secret-id "$secret" --query SecretString --output text | jq -r .password | secret_to_clipboard "$secret"
-      log "localhost:$port  user maemusae  database ${target#db-}  sslmode require"
+      log "localhost:$port  user maemusae  database $database  sslmode require"
       exec aws ssm start-session --region "$REGION" --target "$node" --document-name AWS-StartPortForwardingSessionToRemoteHost \
         --parameters "{\"host\":[\"$host\"],\"portNumber\":[\"5432\"],\"localPortNumber\":[\"$port\"]}" ;;
     *) usage ;;
