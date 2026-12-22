@@ -253,6 +253,15 @@ spec:
             summary: "{{ $labels.service }} 의 이벤트가 형식이 틀려 저장되지 않았습니다({{ $labels.reason }})"
             impact: "매무새는 이 문제로 멈추지 않습니다. 거절된 이벤트는 장애, 보안 기록에 남지 않습니다"
             action: "보낸 쪽 개발 담당에게 괄호 안의 이유를 전달하세요"
+        # 가리지 못하면 저장하지 않고 503 을 준다. 매무새는 10초까지 다시 보내고 버린다. 한 번 실패하고 회복된 것은 넘긴다
+        - alert: OpsGuardrailUnavailable
+          expr: sum(increase(ingest_guardrail_failures_total{job="ops-api", reason="unavailable"}[5m])) > 5
+          for: 1m
+          labels: { severity: warning, namespace: watchnyang }
+          annotations:
+            summary: "가드레일이 응답하지 않아 매무새 로그와 트레이스를 저장하지 못하고 있습니다(5분 동안 실패 {{ $value | printf \"%.0f\" }}번)"
+            impact: "매무새는 이 문제로 멈추지 않습니다. 이 시간의 로그와 트레이스는 남지 않습니다. 지표와 장애 경보는 그대로 동작합니다"
+            action: "Argo CD 에서 guardrail Pod 의 상태와 로그를 확인하세요"
         - alert: OpsDeadLetters
           expr: max(ops_queue_dead_letters{job="ops-api"}) > 0
           for: 5m

@@ -339,7 +339,7 @@ done
 1. 10-base 를 apply 해 아래 비밀 세 개를 만들고 값을 넣는다. `watchnyang/alertmanager-token` 값이 비어 있으면 Alertmanager 도 뜨지 않아 모든 경보가 멈춘다. `watchnyang/maemusae-ingest-token` 값이 비어 있으면 통합 API 와 매무새 api 의 비밀 동기화가 멈춘다. 그래서 값을 넣은 뒤에 `gitops/ops` 를 병합한다.
 2. 클러스터를 켜고 위 "ops DB 역할 만들기"를 한 번 실행한다. 그 전에는 `ops-migrate` 가 실패하고 나머지 OPS 는 뜨지 않는다. 실행한 뒤 Argo CD 에서 ops 앱을 다시 sync 한다.
 
-와치냥 자신의 경보(`OpsApiDown`, `OpsRedisDown`, `OpsLokiSweepStale`, `OpsEventRejected`, `OpsDeadLetters`)는 OPS 를 거치지 않고 Alertmanager 가 Discord 로 보냅니다. 규칙은 `gitops/monitoring/alert-rules.yaml` 에 있습니다.
+와치냥 자신의 경보(`OpsApiDown`, `OpsRedisDown`, `OpsLokiSweepStale`, `OpsEventRejected`, `OpsGuardrailUnavailable`, `OpsDeadLetters`)는 OPS 를 거치지 않고 Alertmanager 가 Discord 로 보냅니다. 규칙은 `gitops/monitoring/alert-rules.yaml` 에 있습니다.
 
 매무새 api 는 이벤트(처리하지 못한 예외, 보안 이벤트)와 1분 요청 요약을 `OPS_INGEST_URL`(`http://ops-api.watchnyang.svc.cluster.local:8000`)로 직접 보냅니다. 통합 API 가 저장하면서 지표를 올리고, Prometheus 규칙이 그 지표로 경보를 냅니다. Loki 는 원본 로그 저장과 조회에만 쓰고 경보 규칙(ruler)은 쓰지 않습니다.
 
@@ -364,7 +364,7 @@ done
 | 리소스 속성 | `api.yaml` 의 `OTEL_RESOURCE_ATTRIBUTES`. Pod 이름은 Downward API, `service.version` 은 이미지 digest 앞 12자 |
 | 저장 | 통합 API 가 `infra_incident.inf_telemetry` 에 쓴다. 받은 날 파티션, 30일 |
 | 지표 넘기기 | 통합 API 가 Prometheus OTLP 수신기(`enableOTLPReceiver`)로 보낸다. 리소스 속성 `namespace`, `container`, `pod` 를 라벨로 올리고(`promoteResourceAttributes`), 다시 보낸 지표를 받게 `outOfOrderTimeWindow: 2h` 를 둔다. `job` 은 `maemusae-api` 다 |
-| 로그 | 보안팀 확인 전이라 보내지 않는다. stdout 로그는 Alloy 가 Loki 로 보낸다 |
+| 로그 | 통합 API 가 가드레일(`fast`)로 가려 DB 에 둔다. 접근 로그와 감사 로그는 보내지 않는다. stdout 로그는 Alloy 가 Loki 로 보낸다 |
 | 트레이스 | DB 에만 둔다 |
 
 아직 없는 것은 다음과 같습니다.
