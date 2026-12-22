@@ -384,7 +384,7 @@ data:
                 ]
               },
               "statistic": "Sum",
-              "matchExact": false,
+              "matchExact": true,
               "queryMode": "Metrics",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -431,7 +431,7 @@ data:
                 ]
               },
               "statistic": "Average",
-              "matchExact": false,
+              "matchExact": true,
               "queryMode": "Metrics",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -478,7 +478,7 @@ data:
                 ]
               },
               "statistic": "Sum",
-              "matchExact": false,
+              "matchExact": true,
               "queryMode": "Metrics",
               "metricQueryType": 0,
               "metricEditorMode": 0,
@@ -525,7 +525,7 @@ data:
                 ]
               },
               "statistic": "Sum",
-              "matchExact": false,
+              "matchExact": true,
               "queryMode": "Metrics",
               "metricQueryType": 0,
               "metricEditorMode": 0,
