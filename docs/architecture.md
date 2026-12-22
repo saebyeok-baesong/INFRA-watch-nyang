@@ -58,7 +58,7 @@ terraform/
 | 문서에 없음. Prometheus 데이터 볼륨 | 10-base | `aws_ebs_volume.prometheus` (변수 `prometheus_volume`). 붙이는 PV 는 gitops 예정 |
 | §5.2 S3 uploads, loki 와 문서에 없는 security-scans (퍼블릭 차단, SSE, 수명 주기) | 10-base | `aws_s3_bucket.this` public, private 2개, `..._public_access_block`, `..._server_side_encryption_configuration`, `aws_s3_bucket_policy.public`, `aws_s3_bucket_lifecycle_configuration.private` (접두사표 `local.private_prefixes`). 아래 "S3 버킷" |
 | §6 ECR 5개(web, api, ops, ops-web, guardrail) + 수명 주기 | 10-base | `envs/dev/10-base/services.tf` `aws_ecr_repository.this`, `aws_ecr_lifecycle_policy.this` (변수 `ecr_repositories`, 보관 수 `ecr_keep_images` 30개, guardrail 만 `ecr_keep_images_overrides` 5개) |
-| §6 Secrets Manager | 10-base | `aws_secretsmanager_secret.app` (`maemusae/api`, `maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/grafana`). DB 접속 정보는 RDS 가 만드는 마스터 비밀 2개 |
+| §6 Secrets Manager | 10-base | `aws_secretsmanager_secret.app` (`maemusae/api`, `maemusae/openai`, `maemusae/smtp`, `maemusae/discord`, `maemusae/github-rollback-app`, `maemusae/discord-alerts-webhook`, `maemusae/discord-security-webhook`, `maemusae/grafana`). DB 접속 정보는 RDS 가 만드는 마스터 비밀 2개 |
 | §6 SES + DKIM 레코드 | 10-base | `aws_sesv2_email_identity.report`, `aws_route53_record.ses_dkim`. 도메인이 있을 때만 |
 | §6 CloudWatch 경보 | 10-base | `modules/rds/main.tf` `aws_cloudwatch_metric_alarm.this` (DB 마다 CPU 80%, 남은 저장 공간 2GiB, 연결 수 70. db.t4g.micro 의 max_connections 가 79 라 연결 기준은 그보다 낮게 둔다), `aws_sns_topic.alerts` |
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |
@@ -115,7 +115,7 @@ External Secrets 컨트롤러가 서비스마다 다른 역할로 바꿔 비밀�
 | --- | --- |
 | `maemusae-secrets-maemusae` | `maemusae/api`, `maemusae/smtp`, `maemusae/openai`, `maemusae/litellm`, `services/maemusae/llm-key`, service DB 마스터 비밀, `watchnyang/maemusae-ingest-token` |
 | `maemusae-secrets-watchnyang` | `watchnyang/*` 6개, `maemusae/discord`, `maemusae/github-rollback-app` |
-| `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `watchnyang/alertmanager-token` |
+| `maemusae-secrets-platform` | `maemusae/argocd`, `maemusae/grafana`, `maemusae/discord-alerts-webhook`, `maemusae/discord-security-webhook`, `watchnyang/alertmanager-token` |
 
 모든 `SecretStore` 는 `provider.aws.role` 에 자기 서비스의 역할을 적습니다. 컨트롤러 역할은 비밀을 직접 읽지 못하므로, `role` 을 빼먹은 `SecretStore` 는 아무 비밀도 가져오지 못합니다.
 
