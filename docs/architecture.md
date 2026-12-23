@@ -329,7 +329,7 @@ done
 | --- | --- |
 | `ops-migrate` Job | sync 마다 먼저 돌며 테이블, 테이블 권한, `inf_telemetry` 파티션을 만든다 |
 | `ops-partitions` CronJob | 매일 14:10 KST 에 `inf_telemetry` 파티션을 사흘 앞까지 만들고 30일 지난 것을 지운다. migrate 와 같은 소유자 계정이다 |
-| `ops-api` Deployment 1개, Service, Ingress `ops-api-alb` | 통합 API. 클러스터 안에서는 monitoring, worker, 승인 봇, kube-bench, 매무새 api 가 부른다. 밖에서는 매무새와 같은 ALB `watchnyang-edge` 의 `ops-api.watchnyang.click` 으로 POST `/api/v1/events`, `/api/v1/ingest/http-summary`, `/api/v1/security/*` 와 와치냥 웹의 GET 조회(`/api/v1/events`, `/logs`, `/traces*`, `/incidents*`, `/reports*`)만 받고 나머지는 403 이다. 어느 경로든 WAF 가 등록한 IP 밖을 막는다 |
+| `ops-api` Deployment 1개, Service, Ingress `ops-api-alb` | 통합 API. 클러스터 안에서는 monitoring, worker, 승인 봇, kube-bench, 매무새 api 가 부른다. 밖에서는 매무새와 같은 ALB `watchnyang-edge` 의 `ops-api.watchnyang.click` 으로 POST `/api/v1/events`, `/api/v1/ingest/http-summary`, `/api/v1/security/*` 와 와치냥 웹의 GET 조회(`/api/v1/events`, `/logs`, `/metrics/summary`, `/traces*`, `/incidents*`, `/reports*`)만 받고 나머지는 403 이다. 어느 경로든 WAF 가 등록한 IP 밖을 막는다 |
 | `ops-worker` Deployment 2개 | 장애 분석, 일일 보고, 스캔 결과 수집, 빠진 이벤트 되살리기 |
 | `ops-approvals` Deployment 1개 | Discord 승인 봇 |
 | `redis` StatefulSet 1개 | 큐와 캐시. Pod 가 지워지면 비워진다 |
