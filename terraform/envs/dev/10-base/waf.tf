@@ -1,6 +1,6 @@
 # ALB 앞의 WAF. ALB 는 LB Controller 가 만들고 Ingress annotation 에 이 ARN 을 적어 붙인다.
 # 클러스터를 지워도 ARN 과 로그가 남게 이 층에 둔다.
-# ops-api 호스트는 막는다. 등록한 IP 만 받고, 그 IP 도 5분에 300번을 넘으면 막는다.
+# ops-api 호스트는 막는다. 등록한 IP 만 받고, 그 IP 도 5분에 300번을 넘으면 막는다. 와치냥 Web 호스트도 등록한 IP 만 받는다.
 # 나머지 규칙은 기록만 한다(count). 공통 규칙은 8KB 가 넘는 본문을 막아 문서 올리기(10MB)가 실패할 수 있다.
 # 로그에서 정상 요청이 걸리는 규칙을 확인하고 예외를 둔 뒤 차단으로 바꾼다
 locals {
@@ -14,7 +14,7 @@ locals {
 
 resource "aws_wafv2_web_acl" "alb" {
   name        = "watchnyang-edge"
-  description = "watchnyang ALB. ops-api host blocked except registered IPs, other rules count only"
+  description = "watchnyang ALB. ops-api and web hosts blocked except registered IPs, other rules count only"
   scope       = "REGIONAL"
 
   default_action {
@@ -109,6 +109,53 @@ resource "aws_wafv2_web_acl" "alb" {
     }
   }
 
+  rule {
+    name     = "web-unregistered-ip"
+    priority = 3
+
+    action {
+      block {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          byte_match_statement {
+            search_string         = var.ses_domain
+            positional_constraint = "STARTS_WITH"
+
+            field_to_match {
+              single_header {
+                name = "host"
+              }
+            }
+
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+
+        statement {
+          not_statement {
+            statement {
+              ip_set_reference_statement {
+                arn = aws_wafv2_ip_set.web.arn
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "web-unregistered-ip"
+      sampled_requests_enabled   = false
+    }
+  }
+
   dynamic "rule" {
     for_each = local.waf_managed_rules
     content {
@@ -164,6 +211,14 @@ resource "aws_wafv2_web_acl" "alb" {
     metric_name                = "watchnyang-edge"
     sampled_requests_enabled   = false
   }
+}
+
+# 와치냥 Web(watchnyang.click)을 볼 수 있는 IP
+resource "aws_wafv2_ip_set" "web" {
+  name               = "watchnyang-web"
+  scope              = "REGIONAL"
+  ip_address_version = "IPV4"
+  addresses          = var.web_allowed_cidrs
 }
 
 # WAF 로그 그룹 이름은 aws-waf-logs- 로 시작해야 한다

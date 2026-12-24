@@ -294,6 +294,12 @@ variable "waf_rate_limit" {
   default     = 2000
 }
 
+variable "web_allowed_cidrs" {
+  description = "와치냥 Web(watchnyang.click)을 볼 수 있는 IP/32. CI 저장소 변수 WEB_ALLOWED_CIDRS 가 넘긴다. 비우면 모두 막는다"
+  type        = list(string)
+  default     = []
+}
+
 variable "ops_api_allowed_cidrs" {
   description = "밖에서 ops-api 를 부를 수 있는 IP/32. CI 저장소 변수 OPS_API_ALLOWED_CIDRS 가 넘긴다"
   type        = list(string)

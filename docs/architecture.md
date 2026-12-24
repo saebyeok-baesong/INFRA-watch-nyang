@@ -64,7 +64,7 @@ terraform/
 | §6 CloudTrail + S3 | 10-base | `aws_cloudtrail.this` (`s3_key_prefix = "cloudtrail"`), `aws_s3_bucket_policy.private` |
 | §6 Budgets 50/70/100% | 10-base | `aws_budgets_budget.monthly` |
 | §6 Route53 영역 | 10-base | 변수 `route53_zone_id`. 비어 있으면 ExternalDNS 와 DKIM 레코드를 만들지 않는다 |
-| 문서에 없음. WAF 웹 ACL 과 로그 그룹(14일) | 10-base | `waf.tf` `aws_wafv2_web_acl.alb`(이름 `watchnyang-edge`, 로그 `aws-waf-logs-watchnyang-edge`). Host 가 `ops-api.watchnyang.click` 이면 등록한 IP(`aws_wafv2_ip_set.ops_api`) 밖과 IP 마다 5분 300번 넘는 요청을 막고, 나머지는 기록만 한다. ALB 를 만들 때 Ingress annotation 으로 붙인다 |
+| 문서에 없음. WAF 웹 ACL 과 로그 그룹(14일) | 10-base | `waf.tf` `aws_wafv2_web_acl.alb`(이름 `watchnyang-edge`, 로그 `aws-waf-logs-watchnyang-edge`). Host 가 `watchnyang.click` 이면 등록한 IP(`aws_wafv2_ip_set.web`, CI 변수 `WEB_ALLOWED_CIDRS`)만 받는다. Host 가 `ops-api.watchnyang.click` 이면 등록한 IP(`aws_wafv2_ip_set.ops_api`) 밖과 IP 마다 5분 300번 넘는 요청을 막고, 나머지는 기록만 한다. ALB 를 만들 때 Ingress annotation 으로 붙인다 |
 | §7 EKS 클러스터 역할, 노드 역할 | 20-eks | `modules/eks/main.tf` `aws_iam_role.cluster`, `aws_iam_role.node` (SSM `AmazonSSMManagedInstanceCore` 포함) |
 | §7 Pod Identity 역할 7개 (external-dns 는 영역이 있을 때) | 10-base | `envs/dev/10-base/iam.tf` `module.pod_identity`. 정책 문서는 `iam/policies/` |
 | §7 GitHub OIDC, Terraform apply 역할 | bootstrap | `module.github_oidc`, `module.plan_role`, `module.apply_role` |
