@@ -41,7 +41,7 @@
 | `ops` | `077c31e0…` | OPS `501f636`(지표 요약 속도 개선) |
 | `guardrail` | `9b347cbe…` | SECURITY `91caadf`(`/v1/sanitize-logs`) |
 
-ECR `ops-web`(와치냥 Web)은 저장소만 있고 배포 줄이 없습니다.
+ECR `ops-web`, `ops-web-api`(와치냥 Web)는 저장소만 있고 배포 줄이 없습니다.
 
 ## 관측과 경보
 
