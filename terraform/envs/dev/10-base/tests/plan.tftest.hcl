@@ -439,6 +439,10 @@ run "rds_az_must_be_db_subnet" {
 run "waf_counts_only" {
   command = plan
 
+  variables {
+    ses_domain = "watchnyang.click"
+  }
+
   override_resource {
     target          = aws_wafv2_ip_set.ops_api
     override_during = plan

@@ -109,50 +109,53 @@ resource "aws_wafv2_web_acl" "alb" {
     }
   }
 
-  rule {
-    name     = "web-unregistered-ip"
-    priority = 3
+  dynamic "rule" {
+    for_each = var.ses_domain == "" ? [] : [var.ses_domain]
+    content {
+      name     = "web-unregistered-ip"
+      priority = 3
 
-    action {
-      block {}
-    }
+      action {
+        block {}
+      }
 
-    statement {
-      and_statement {
-        statement {
-          byte_match_statement {
-            search_string         = var.ses_domain
-            positional_constraint = "STARTS_WITH"
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              search_string         = rule.value
+              positional_constraint = "STARTS_WITH"
 
-            field_to_match {
-              single_header {
-                name = "host"
+              field_to_match {
+                single_header {
+                  name = "host"
+                }
+              }
+
+              text_transformation {
+                priority = 0
+                type     = "LOWERCASE"
               }
             }
-
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
-            }
           }
-        }
 
-        statement {
-          not_statement {
-            statement {
-              ip_set_reference_statement {
-                arn = aws_wafv2_ip_set.web.arn
+          statement {
+            not_statement {
+              statement {
+                ip_set_reference_statement {
+                  arn = aws_wafv2_ip_set.web.arn
+                }
               }
             }
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "web-unregistered-ip"
-      sampled_requests_enabled   = false
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "web-unregistered-ip"
+        sampled_requests_enabled   = false
+      }
     }
   }
 
