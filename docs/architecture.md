@@ -366,6 +366,8 @@ done
 
 와치냥 자신의 경보(`OpsApiDown`, `OpsRedisDown`, `OpsLokiSweepStale`, `OpsEventRejected`, `OpsGuardrailUnavailable`, `OpsDeadLetters`)는 OPS 를 거치지 않고 Alertmanager 가 Discord 로 보냅니다. 규칙은 `gitops/monitoring/alert-rules.yaml` 에 있습니다.
 
+Alertmanager 가 Discord 로 보내는 경보는 모두 `ops-history` 경로로 통합 API 의 `POST /api/v1/alerts/history` 에도 갑니다. 통합 API 는 `inf_alert` 에 이력만 남기고 장애로 접수하지 않습니다. 이 저장이 실패해도 Discord 알림과 장애 접수는 그대로입니다.
+
 매무새 api 는 이벤트(처리하지 못한 예외, 보안 이벤트)와 1분 요청 요약을 `OPS_INGEST_URL`(`http://ops-api.watchnyang.svc.cluster.local:8000`)로 직접 보냅니다. 통합 API 가 저장하면서 지표를 올리고, Prometheus 규칙이 그 지표로 경보를 냅니다. Loki 는 원본 로그 저장과 조회에만 쓰고 경보 규칙(ruler)은 쓰지 않습니다.
 
 | 경보 | 지표(`job="ops-api"`) | 받는 곳 |
@@ -378,7 +380,7 @@ done
 | `ExternalUnhandledException` | `ingest_events_total{service="external", event_name="app.exception.unhandled"}` 5분 증가 > 0. 첫 예외도 잡는다 | Discord |
 | `ExternalHighErrorRate` | `service="external"` 의 5xx 비율 5분 > 5%, 2분 지속 | Discord |
 
-통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 OPS 가 아니라 기존 Discord 경보 채널로 보냅니다. 보안 전용 채널은 두지 않습니다. 클러스터 밖에서 보낸 데이터의 장애 경보는 `kind: external` 을 붙여 Discord 로만 보냅니다. 매무새 라벨을 붙이면 OPS 가 매무새 장애로 기록하고 롤백을 제안하기 때문입니다. 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
+통합 API 지표의 namespace 는 watchnyang 이라 매무새 경보 세 개는 규칙에서 `namespace: maemusae`, `app: api`, `container: api` 를 붙입니다. 보안 경보는 `kind: security` 를 붙이고, Alertmanager 가 장애로 접수하지 않고 Discord 보안 채널(`discord-security`)로 보냅니다. 클러스터 밖에서 보낸 데이터의 장애 경보는 `kind: external` 을 붙여 장애로 접수하지 않고 Discord 로 보냅니다. 매무새 라벨을 붙이면 OPS 가 매무새 장애로 기록하고 롤백을 제안하기 때문입니다. 통합 API 가 멈춘 동안의 이벤트는 잃습니다. 그동안은 `MaemusaeApiNotReady`, `MaemusaeNoAvailableReplicas` 같은 Pod 상태 경보가 잡습니다.
 
 매무새 api 는 로그, 트레이스, 지표도 OTLP 로 `http://ops-api.watchnyang.svc.cluster.local:8000/otlp` 에 보냅니다([SPEC contracts/service-otlp.md](https://github.com/saebyeok-baesong/SPEC-watch-nyang/blob/main/contracts/service-otlp.md)).
 

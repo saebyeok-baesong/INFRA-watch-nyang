@@ -46,7 +46,7 @@ ECR `ops-web`, `ops-web-api`(와치냥 Web)는 저장소만 있고 배포 줄이
 ## 관측과 경보
 
 - Prometheus 경보 규칙 16개(`gitops/monitoring/alert-rules.yaml`). 매무새 7개, 보안 2개, 외부 2개, OPS 5개입니다.
-- Alertmanager 는 Discord 로 보내고, OPS 가 분석하는 5개는 통합 API 로도 보냅니다.
+- Alertmanager 는 Discord 로 보내고, OPS 가 분석하는 5개는 통합 API 에 장애로 접수합니다. Discord 로 보내는 경보는 모두 `inf_alert` 에 이력으로 남깁니다.
 - 매무새 api 의 로그, 트레이스, 지표는 OTLP 로 통합 API 에 갑니다. 통합 API 가 로그와 트레이스를 가드레일로 가려 `inf_telemetry` 에 쓰고, 지표는 Prometheus OTLP 수신기로 넘깁니다(`job="maemusae-api"`). Loki 로그는 지금처럼 Alloy 가 보냅니다.
 - CloudWatch 경보는 RDS, Alertmanager 생존 신호(`heartbeat.tf`), 클러스터 밖 점검(`probe.tf`)이 있습니다. alerts 주제는 메일과 Discord 경보 Lambda 로 갑니다.
 - Grafana 대시보드는 직접 만든 5개(`감시 대상 상태`, `와치냥 파이프라인`, `보안`, `OTLP 이전 비교 (임시)`, `공통 기반 (AWS)`)와 kube-prometheus-stack 기본 대시보드입니다. 감시 대상은 `service` 변수로 고르고, 보안팀 시나리오 도구가 보내는 `external` 도 실제 대상으로 셉니다.
