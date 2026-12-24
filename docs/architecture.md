@@ -466,7 +466,7 @@ aws secretsmanager put-secret-value --secret-id watchnyang/maemusae-ingest-token
 | `web` Deployment, Service | 3000. `/api` 프록시 주소는 이미지 빌드 때 `http://api.maemusae.svc:8000` 으로 고정된다 |
 | NetworkPolicy 2개(`api`, `web`) | `api` 는 ALB 가 놓인 퍼블릭 서브넷(`values.yaml` 의 `albSubnetCidrs`), `web`, monitoring 네임스페이스(Alloy)에서만, `web` 은 같은 퍼블릭 서브넷에서만 받는다. 새로 부르는 곳이 생기면 `network-policy.yaml` 에 더한다 |
 | `migrate` Job | api 이미지로 `alembic upgrade head` 만. 관리자 시드는 SERVICE `seed-admin` 이 따로 한다 |
-| Ingress `maemusae-alb` (alb) | 인터넷용 ALB `watchnyang-edge`(2a, 2c, IngressGroup `watchnyang-edge`), HTTPS(ACM), http→https, WAF. ALB 공통 설정(이름, scheme, 서브넷, TLS 정책, WAF)은 ops-api Ingress 에도 같은 값으로 두어 두 Argo 앱 중 어느 쪽이 먼저 동기화돼도 같은 ALB 가 만들어진다. ops-api Ingress 는 같은 ALB 에 먼저 보는 규칙을 더한다. `watchnyang.click` 은 매무새로 302, 나머지는 `/api` → api, `/` → web. Route53 레코드는 `alb.hostnames` 로 ExternalDNS 가 만든다 |
+| Ingress `maemusae-alb` (alb) | 인터넷용 ALB `watchnyang-edge`(2a, 2c, IngressGroup `watchnyang-edge`), HTTPS(ACM), http→https, WAF. ALB 공통 설정(이름, scheme, 서브넷, TLS 정책, WAF)은 ops-api, web-alb Ingress 에도 같은 값으로 두어 세 Argo 앱 중 어느 쪽이 먼저 동기화돼도 같은 ALB 가 만들어진다. ops-api Ingress 는 같은 ALB 에 먼저 보는 규칙을 더한다. `watchnyang.click` 은 와치냥 Web(`gitops/ops-web` Ingress `web-alb`)으로 가고, 나머지는 `/api` → api, `/` → web. Route53 레코드는 `alb.hostnames` 로 ExternalDNS 가 만든다 |
 | SecretStore, ExternalSecret 3개 | `maemusae/api`(JSON), `services/maemusae/llm-key`(가상 키 문자열), service RDS 마스터 비밀 → `DATABASE_URL` |
 
 앱 Pod 는 모두 `role=app` 노드에 뜹니다(nodeSelector, toleration). 도메인과 SES 가 없어 `APP_ENV=dev` 로 띄웁니다. production 은 https 쿠키, 운영 도메인, SMTP 가 없으면 시작하지 않습니다.
