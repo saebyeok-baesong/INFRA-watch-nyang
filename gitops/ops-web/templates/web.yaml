@@ -21,6 +21,10 @@ spec:
           image: {{ required "gitops/apps/images.yaml 에 ops-web 이 없다" (index .Values "ops-web") }}
           ports:
             - { name: http, containerPort: 3000 }
+          # ALB 가 이 Pod 를 대상에서 뺄 때까지 요청을 계속 받는다. 먼저 꺼지면 502 가 난다
+          lifecycle:
+            preStop:
+              sleep: { seconds: 15 }
           readinessProbe:
             tcpSocket: { port: http }
             periodSeconds: 10
@@ -38,12 +42,14 @@ apiVersion: v1
 kind: Service
 metadata:
   name: web
+  annotations:
+    # / 는 307 이라 ALB 가 비정상으로 본다
+    alb.ingress.kubernetes.io/healthcheck-path: /login
 spec:
   selector: { app: web }
   ports:
     - { name: http, port: 3000, targetPort: http }
 ---
-# 아직 밖에 열지 않는다. 확인은 kubectl port-forward 로 한다
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -52,3 +58,10 @@ spec:
   podSelector:
     matchLabels: { app: web }
   policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range .Values.alb.subnetCidrs }}
+        - ipBlock: { cidr: {{ . }} }
+        {{- end }}
+      ports:
+        - { port: 3000 }

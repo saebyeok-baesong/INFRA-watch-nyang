@@ -21,7 +21,7 @@
 | 노드 `platform` | 관측 스택과 플랫폼 도구. 2c, t4g.large |
 | RDS `maemusae-service` | 매무새. 2a, db.t4g.micro |
 | RDS `watchnyang-ops` | 와치냥(`watchnyang`, `litellm` DB). 2c, db.t4g.micro. `infra_incident` 마이그레이션 `0008` |
-| 도메인 | 매무새 `maemusae.watchnyang.click`. `watchnyang.click` 은 와치냥 Web 자리로 비어 있다 |
+| 도메인 | 매무새 `maemusae.watchnyang.click`. `watchnyang.click` 은 와치냥 Web 시연 환경이고 등록한 IP 만 받는다 |
 
 계속 가동 중에도 `eks.yml` 의 `sweep` 은 돌지만 `EKS_ALWAYS_ON` 이 지난 시각이 아니면 내리지 않습니다.
 
