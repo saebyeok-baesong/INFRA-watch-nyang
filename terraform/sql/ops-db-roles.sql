@@ -5,7 +5,7 @@
 -- watchnyang_owner: watchnyang DB 와 스키마의 소유자. OPS migrate Job 만 쓴다. 테이블 권한은 이 Job 이 테이블마다 준다
 -- ingest_app: 통합 API(ops-api). infra_incident, security 에 쓰는 앱 계정은 이것뿐이다
 -- worker_app: 분석과 보고서(ops-worker). infra_incident, security 는 읽기만 하고 langgraph 체크포인트만 직접 쓴다
--- web_app: 와치냥 Web. 읽기만 한다
+-- web_app: 쓰는 프로그램이 없다. 와치냥 Web 은 통합 API 로 읽는다. OPS 마이그레이션이 이 역할에 권한을 주므로 남겨 둔다
 -- litellm_app: 가상 키, 예산, 사용량. LiteLLM 이 시작할 때 스스로 마이그레이션해서 소유자로 접속한다
 SELECT format('CREATE ROLE %I LOGIN', r)
 FROM unnest(ARRAY['watchnyang_owner', 'ingest_app', 'worker_app', 'web_app', 'litellm_app']) AS r
@@ -13,11 +13,11 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r)\gexec
 
 GRANT rds_iam TO watchnyang_owner, ingest_app, worker_app, web_app, litellm_app;
 
--- max_connections 79 를 나눠 쓴다. 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있는 때의 최대치이고 합이 58 이다
+-- max_connections 79 를 나눠 쓴다. 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있는 때의 최대치이고 합이 50 이다. web_demo_owner 18 은 web-demo-db.sql 이 정한다
 ALTER ROLE watchnyang_owner CONNECTION LIMIT 2;
 ALTER ROLE ingest_app CONNECTION LIMIT 16;
 ALTER ROLE worker_app CONNECTION LIMIT 12;
-ALTER ROLE web_app CONNECTION LIMIT 8;
+ALTER ROLE web_app CONNECTION LIMIT 0;
 ALTER ROLE litellm_app CONNECTION LIMIT 20;
 
 -- CREATE DATABASE 는 IF NOT EXISTS 가 없고 트랜잭션 블록 안에서 돌 수 없어 \gexec 로 없을 때만 실행한다

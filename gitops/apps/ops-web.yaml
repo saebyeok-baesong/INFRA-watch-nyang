@@ -1,0 +1,24 @@
+# 와치냥 Web 시연 환경. ops 앱과 나눠 두어 이것이 뜨지 못해도 통합 API 배포가 막히지 않는다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ops-web
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: watchnyang
+  source:
+    repoURL: https://github.com/saebyeok-baesong/INFRA-watch-nyang.git
+    targetRevision: main
+    path: gitops/ops-web
+    helm:
+      valueFiles:
+        - ../apps/images.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: watchnyang
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

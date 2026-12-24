@@ -1,0 +1,32 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: web-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: { app: web-migrate }
+    spec:
+      {{- include "ops-web.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "ops-web.apiImage" . }}
+          command: [alembic, upgrade, head]
+          envFrom:
+            - configMapRef: { name: web-api }
+            - secretRef: { name: web-api }
+          securityContext:
+            {{- include "ops-web.container" . | nindent 12 }}
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
