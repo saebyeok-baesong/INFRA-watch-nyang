@@ -47,7 +47,7 @@ SPEC `contracts/service-otlp.md` "옮기는 순서" 의 1 은 끝났습니다. �
 
 | 항목 | 할 일 |
 | --- | --- |
-| 와치냥 Web | ECR `ops-web` 은 있다. SERVICE-watch-nyang 이 이미지를 올리면 `gitops/apps/images.yaml` 에 줄을 더하고 `watchnyang.click` 에 연결한다. 웹은 풀스택 토큰으로 통합 API 읽기 주소 4개를 쓴다 |
+| 와치냥 Web | ECR `ops-web`(프론트엔드), `ops-web-api`(백엔드)가 있다. SERVICE-watch-nyang 이 이미지를 올리면 `gitops/apps/images.yaml` 에 줄을 더하고 `watchnyang.click` 에 연결한다. 웹은 풀스택 토큰으로 통합 API 읽기 주소 4개를 쓴다 |
 | 텔레메트리 읽기 | 장애 상세 화면에 관련 트레이스나 로그를 보여 주려면 OPS 에 `inf_telemetry` 읽기 API 가 필요하다. SPEC 계약부터 정한다 |
 | image-PR App | 저장소 변수 `IMAGE_PR_APP_BOT` 은 `watchnyang-image-pr[bot]` 인데 그 App 이 연 PR 이 아직 없다. 이미지 PR 은 지금 사람이 연다. App 이 동작하는지 확인하고 README "GitHub 설정 체크리스트"의 체크를 맞춘다 |
 

@@ -148,9 +148,10 @@ variable "ecr_repositories" {
     web = "saebyeok-baesong/SERVICE-maemusae"
     api = "saebyeok-baesong/SERVICE-maemusae"
     ops = "saebyeok-baesong/OPS-watch-nyang"
-    # 와치냥 Web. web 은 매무새 것이다
-    ops-web   = "saebyeok-baesong/SERVICE-watch-nyang"
-    guardrail = "saebyeok-baesong/SECURITY-watch-nyang"
+    # 와치냥 Web 의 프론트엔드와 백엔드. web, api 는 매무새 것이다
+    ops-web     = "saebyeok-baesong/SERVICE-watch-nyang"
+    ops-web-api = "saebyeok-baesong/SERVICE-watch-nyang"
+    guardrail   = "saebyeok-baesong/SECURITY-watch-nyang"
   }
 }
 
