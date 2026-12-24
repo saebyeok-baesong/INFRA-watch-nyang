@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  # production 은 SMTP 가 없으면 시작하지 않는다. 시연 환경은 메일을 보내지 않는다
+  APP_ENV: dev
+  WATCH_LOG_DATASET: demo
+  LOG_FORMAT: json
+  COOKIE_SECURE: "true"
+  API_DOCS_ENABLED: "false"
+  CORS_ORIGINS: https://watchnyang.click
+  FRONTEND_BASE_URL: https://watchnyang.click
+  MAIL_BACKEND: console
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: web-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  # ops 앱이 관리한다(gitops/ops/templates/secrets.yaml)
+  secretStoreRef: { kind: SecretStore, name: ops-aws }
+  target:
+    name: web-api
+    template:
+      engineVersion: v2
+      data:
+        DATABASE_URL: "postgresql+psycopg://web_demo_owner:{{`{{ .DB_PASSWORD | urlquery }}`}}@watchnyang-ops.ctimq28swtdx.ap-northeast-2.rds.amazonaws.com:5432/watchnyang_web_demo?sslmode=require"
+        JWT_SECRET_KEY: "{{`{{ .JWT_SECRET_KEY }}`}}"
+        AUDIT_HMAC_KEY: "{{`{{ .AUDIT_HMAC_KEY }}`}}"
+        PII_ENCRYPTION_KEYS: "{{`{{ .PII_ENCRYPTION_KEYS }}`}}"
+        PII_HMAC_KEY: "{{`{{ .PII_HMAC_KEY }}`}}"
+  dataFrom:
+    - extract:
+        key: watchnyang/web-demo

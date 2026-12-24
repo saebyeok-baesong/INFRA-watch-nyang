@@ -235,10 +235,10 @@ RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 세 개 있
 | --- | --- | --- | --- | --- |
 | `ingest_app` | 읽기, 쓰기 | 없음 | `ops-api` | 16 |
 | `worker_app` | 읽기 | 읽기, 쓰기 | `ops-worker` | 12 |
-| `web_app` | 읽기 | 없음 | 와치냥 Web 을 만들 때 정한다 | 8 |
+| `web_app` | 읽기 | 없음 | 없음. 와치냥 Web 은 통합 API 로 읽는다 | 0 |
 | `watchnyang_owner` | 소유자 | 소유자 | `ops-migrate` | 2 |
 
-이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 과 `web_demo_owner` 12 를 더해 70 이고 `max_connections` 는 79 입니다.
+이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 과 `web_demo_owner` 18 을 더해 68 입니다. `max_connections` 79 에서 관리용 예약 5를 뺀 74 를 넘지 않아야 합니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 ops 노드의 일회용 psql Pod 로 실행합니다. ops DB 는 ops 노드에서 오는 접속만 받습니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -270,6 +270,8 @@ psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=toke
 aws secretsmanager put-secret-value --secret-id watchnyang/web-demo --query VersionId \
   --secret-string "$(jq -n --arg p "$(openssl rand -hex 32)" '{DB_PASSWORD: $p}')"
 ```
+
+웹 앱(`gitops/ops-web`)은 같은 비밀에서 `JWT_SECRET_KEY`, `AUDIT_HMAC_KEY`, `PII_ENCRYPTION_KEYS`, `PII_HMAC_KEY` 도 읽습니다. PII 키를 바꾸면 이미 저장한 개인정보를 읽지 못하므로 다시 만들지 않습니다.
 
 그다음 `terraform/sql/web-demo-db.sql` 을 실행합니다. 테이블은 웹의 `alembic upgrade head` 가 만듭니다.
 
@@ -402,7 +404,7 @@ OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토�
 | --- | --- | --- |
 | `watchnyang/ops` | `{"WORKER_TOKEN", "APPROVALS_TOKEN", "SECURITY_REPORT_TOKEN", "ACTOR_HMAC_KEY"}` JSON | 통합 API 가 앞의 셋을, worker 와 승인 봇은 자기 토큰만 받는다. `ACTOR_HMAC_KEY` 는 승인 봇만 받는다 |
 | `watchnyang/alertmanager-token` | 토큰 문자열 | Alertmanager 가 보내고 통합 API 가 확인한다 |
-| `watchnyang/web-demo` | `{"DB_PASSWORD"}` JSON | 와치냥 Web 이 시연 DB 에 접속할 때 쓴다 |
+| `watchnyang/web-demo` | `{"DB_PASSWORD", "JWT_SECRET_KEY", "AUDIT_HMAC_KEY", "PII_ENCRYPTION_KEYS", "PII_HMAC_KEY"}` JSON | 와치냥 Web 시연 환경 |
 | `watchnyang/maemusae-ingest-token` | 토큰 문자열 | 매무새 api 가 `OPS_INGEST_TOKEN` 으로 보내고 통합 API 가 `MAEMUSAE_TOKEN` 으로 확인한다 |
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다. `ACTOR_HMAC_KEY` 를 바꾸면 같은 승인자의 가명이 달라지므로 다시 넣지 않는다.

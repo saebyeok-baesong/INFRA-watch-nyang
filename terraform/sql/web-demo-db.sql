@@ -10,7 +10,8 @@ SELECT length(:'web_password') >= 32 AS password_ok \gset
 
 SELECT 'CREATE ROLE web_demo_owner LOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'web_demo_owner')\gexec
-ALTER ROLE web_demo_owner PASSWORD :'web_password' CONNECTION LIMIT 12;
+-- 웹의 SQLAlchemy 풀이 최대 15개를 연다. 나머지는 마이그레이션과 이관이 쓴다
+ALTER ROLE web_demo_owner PASSWORD :'web_password' CONNECTION LIMIT 18;
 
 SELECT 'CREATE DATABASE watchnyang_web_demo'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'watchnyang_web_demo')\gexec
