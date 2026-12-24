@@ -1,0 +1,8 @@
+# 값은 gitops/maemusae/values.yaml 과 같다. 볼 수 있는 IP 는 WAF 가 정한다(CI 변수 WEB_ALLOWED_CIDRS)
+alb:
+  hostname: watchnyang.click
+  certificateArn: arn:aws:acm:ap-northeast-2:646170419715:certificate/4b56833c-e8ab-49fa-8fd9-7741db2c50bc
+  wafAclArn: arn:aws:wafv2:ap-northeast-2:646170419715:regional/webacl/watchnyang-edge/68142546-9ba2-4b50-a41a-4d34fa1f054d
+  subnetCidrs:
+    - 10.50.200.0/24
+    - 10.50.201.0/24
