@@ -310,6 +310,7 @@ dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
 | `watchnyang/litellm`, `maemusae/litellm` | `{"master_key", "salt_key"}` JSON | 각 LiteLLM 과 키 등록 Job |
 | `watchnyang/ops-llm-key` | 가상 키 문자열 | OPS api, worker. 키 등록 Job |
 | `services/maemusae/llm-key` | 가상 키 문자열 | 매무새 api. 키 등록 Job |
+| `watchnyang/web-demo` 의 `LLM_KEY` | 가상 키 문자열 | 와치냥 Web. 키 등록 Job |
 
 - 가상 키는 Secrets Manager 값 그대로 LiteLLM 에 등록한다. Argo 동기화마다 PostSync Job(`keys.py`)이 없으면 만들고 있으면 모델, 예산, 분당 요청 수를 맞춘다. 예산을 넘으면 LiteLLM 이 422 `budget_exceeded` 로 막는다.
 - 가상 키와 사용량은 자기 RDS 의 `litellm` DB(소유자 `litellm_app`)에 있다. 한 달 사용 금액도 따로 센다. LiteLLM 이 시작할 때 스스로 마이그레이션한다. 접속은 IAM 토큰(`IAM_TOKEN_DB_AUTH`)이고 만료 전에 LiteLLM 이 새로 받는다.
@@ -333,6 +334,8 @@ done
 ```
 
 매무새 api 는 서버 키 호출만 LiteLLM 으로 보낸다(SERVICE #20, `LLM_BASE_URL`). `OPENAI_API_KEY` 에는 가상 키 `services/maemusae/llm-key` 가 들어간다. 사용자가 넣은 본인 키는 SERVICE 가 OpenAI 로 바로 보낸다.
+
+와치냥 Web 의 가상 키는 `gpt-4o-mini` 만 부를 수 있고 한도는 30일 5달러, 분당 20회다. `LLM_KEY` 가 비밀에 없으면 `litellm-keys` ExternalSecret 이 갱신되지 않으므로 먼저 넣는다.
 
 ### 가드레일
 
@@ -406,7 +409,7 @@ OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토�
 | --- | --- | --- |
 | `watchnyang/ops` | `{"WORKER_TOKEN", "APPROVALS_TOKEN", "SECURITY_REPORT_TOKEN", "ACTOR_HMAC_KEY"}` JSON | 통합 API 가 앞의 셋을, worker 와 승인 봇은 자기 토큰만 받는다. `ACTOR_HMAC_KEY` 는 승인 봇만 받는다 |
 | `watchnyang/alertmanager-token` | 토큰 문자열 | Alertmanager 가 보내고 통합 API 가 확인한다 |
-| `watchnyang/web-demo` | `{"DB_PASSWORD", "JWT_SECRET_KEY", "AUDIT_HMAC_KEY", "PII_ENCRYPTION_KEYS", "PII_HMAC_KEY"}` JSON | 와치냥 Web 시연 환경 |
+| `watchnyang/web-demo` | `{"DB_PASSWORD", "JWT_SECRET_KEY", "AUDIT_HMAC_KEY", "PII_ENCRYPTION_KEYS", "PII_HMAC_KEY", "LLM_KEY"}` JSON | 와치냥 Web 시연 환경 |
 | `watchnyang/maemusae-ingest-token` | 토큰 문자열 | 매무새 api 가 `OPS_INGEST_TOKEN` 으로 보내고 통합 API 가 `MAEMUSAE_TOKEN` 으로 확인한다 |
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다. `ACTOR_HMAC_KEY` 를 바꾸면 같은 승인자의 가명이 달라지므로 다시 넣지 않는다.
