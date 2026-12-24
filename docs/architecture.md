@@ -227,9 +227,9 @@ prometheus:
 
 ## ops DB 역할 만들기
 
-RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있습니다. 와치냥 데이터는 `watchnyang` 에, LiteLLM 의 키와 사용량은 `litellm` 에 있습니다. `watchnyang` 은 스키마 `infra_incident`(인프라 장애), `security`(보안 사건, 스캔), `langgraph` 로 나눕니다.
+RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 세 개 있습니다. 와치냥 데이터는 `watchnyang` 에, LiteLLM 의 키와 사용량은 `litellm` 에, 와치냥 Web 의 시연 데이터는 `watchnyang_web_demo` 에 있습니다. `watchnyang` 은 스키마 `infra_incident`(인프라 장애), `security`(보안 사건, 스캔), `langgraph` 로 나눕니다.
 
-모든 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. 프로그램마다 자기 역할로만 접속합니다.
+아래 표의 역할은 비밀번호가 없고 IAM DB 인증으로만 접속합니다. 프로그램마다 자기 역할로만 접속합니다.
 
 | DB 역할 | `infra_incident`, `security` | `langgraph` | 접속하는 서비스 계정 | 최대 연결 |
 | --- | --- | --- | --- | --- |
@@ -238,7 +238,7 @@ RDS 는 service, ops 두 대입니다. ops 인스턴스에는 DB 가 두 개 있
 | `web_app` | 읽기 | 없음 | 와치냥 Web 을 만들 때 정한다 | 8 |
 | `watchnyang_owner` | 소유자 | 소유자 | `ops-migrate` | 2 |
 
-이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 을 더해 58 이고 `max_connections` 는 79 입니다.
+이 SQL 은 역할, 소유, CONNECT, 스키마 USAGE, 연결 상한까지 정합니다. 표의 읽기, 쓰기 권한은 테이블마다 다르므로 migrate Job 이 테이블을 만들면서 줍니다. 앱이 소유자면 권한을 스스로 되돌릴 수 있어서 소유와 앱 역할을 나눴습니다. 최대 연결은 배포 중 새 Pod 와 옛 Pod 가 함께 떠 있을 때의 값입니다. `litellm_app` 20 과 `web_demo_owner` 12 를 더해 70 이고 `max_connections` 는 79 입니다.
 
 DB 와 역할은 Terraform 이 아니라 `terraform/sql/ops-db-roles.sql` 이 만듭니다. ops 를 처음 만든 뒤 마스터 사용자로 한 번 실행합니다. 다시 실행해도 같은 상태가 됩니다. DB 서브넷은 밖으로 나가는 경로가 없어서 클러스터가 떠 있는 코어타임에 ops 노드의 일회용 psql Pod 로 실행합니다. ops DB 는 ops 노드에서 오는 접속만 받습니다. 마스터 비밀번호는 RDS 가 관리하는 비밀에서 읽어 stdin 으로 넘겨 Pod 스펙에 남기지 않습니다.
 
@@ -258,6 +258,31 @@ OPS 앱은 접속할 때마다 IAM 인증 토큰을 새로 만들어 비밀번�
 ```python
 token = boto3.client("rds").generate_db_auth_token(DBHostname=host, Port=5432, DBUsername="worker_app")
 psycopg.connect(host=host, dbname="watchnyang", user="worker_app", password=token, sslmode="require")
+```
+
+### 와치냥 Web 시연 DB 만들기
+
+와치냥 Web 은 `watchnyang_web_demo` DB 에 `web_demo_owner` 로 접속합니다. 웹 코드가 IAM 토큰을 만들지 않아서 이 역할만 비밀번호를 씁니다. 비밀번호는 `watchnyang/web-demo` 비밀의 `DB_PASSWORD` 입니다. 이 역할은 `watchnyang`, `litellm` DB 에 접속하지 못합니다.
+
+10-base 를 apply 해 빈 비밀을 만든 뒤 비밀번호를 한 번 넣습니다.
+
+```sh
+aws secretsmanager put-secret-value --secret-id watchnyang/web-demo --query VersionId \
+  --secret-string "$(jq -n --arg p "$(openssl rand -hex 32)" '{DB_PASSWORD: $p}')"
+```
+
+그다음 `terraform/sql/web-demo-db.sql` 을 실행합니다. 테이블은 웹의 `alembic upgrade head` 가 만듭니다.
+
+```sh
+dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
+{
+  aws secretsmanager get-secret-value --secret-id "$(jq -r .ops.master_secret_arn <<<"$dbs")" --query SecretString --output text | jq -r .password
+  aws secretsmanager get-secret-value --secret-id watchnyang/web-demo --query SecretString --output text | jq -r .DB_PASSWORD
+  cat terraform/sql/web-demo-db.sql
+} | kubectl run web-demo-db --rm -i --restart=Never --image=postgres:17 \
+  --overrides='{"apiVersion":"v1","spec":{"nodeSelector":{"role":"ops"},"tolerations":[{"key":"role","operator":"Equal","value":"ops","effect":"NoSchedule"}]}}' \
+  --env PGHOST="$(jq -r .ops.address <<<"$dbs")" --env PGUSER=maemusae --env PGDATABASE=ops --env PGSSLMODE=require \
+  -- sh -c 'read -r PGPASSWORD && read -r WEB_DB_PASSWORD && export PGPASSWORD WEB_DB_PASSWORD && exec psql'
 ```
 
 ### service DB 역할 만들기
@@ -377,6 +402,7 @@ OPS 프로그램은 서로 다른 토큰으로 통합 API 를 부릅니다. 토�
 | --- | --- | --- |
 | `watchnyang/ops` | `{"WORKER_TOKEN", "APPROVALS_TOKEN", "SECURITY_REPORT_TOKEN", "ACTOR_HMAC_KEY"}` JSON | 통합 API 가 앞의 셋을, worker 와 승인 봇은 자기 토큰만 받는다. `ACTOR_HMAC_KEY` 는 승인 봇만 받는다 |
 | `watchnyang/alertmanager-token` | 토큰 문자열 | Alertmanager 가 보내고 통합 API 가 확인한다 |
+| `watchnyang/web-demo` | `{"DB_PASSWORD"}` JSON | 와치냥 Web 이 시연 DB 에 접속할 때 쓴다 |
 | `watchnyang/maemusae-ingest-token` | 토큰 문자열 | 매무새 api 가 `OPS_INGEST_TOKEN` 으로 보내고 통합 API 가 `MAEMUSAE_TOKEN` 으로 확인한다 |
 
 처음 한 번 값을 넣는다. 값은 화면에 찍지 않는다. `ACTOR_HMAC_KEY` 를 바꾸면 같은 승인자의 가명이 달라지므로 다시 넣지 않는다.
