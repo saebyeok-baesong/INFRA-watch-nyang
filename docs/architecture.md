@@ -293,7 +293,7 @@ dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
 
 ## LiteLLM
 
-매무새와 와치냥은 LiteLLM 을 따로 쓴다. 와치냥이 멈춰도 매무새의 AI 분석은 된다. OpenAI 실제 키는 LiteLLM 만 갖고, 앱은 자기 네임스페이스의 `http://litellm:4000` 을 가상 키로 부른다.
+매무새와 와치냥은 LiteLLM 을 따로 쓴다. 와치냥이 멈춰도 매무새의 AI 분석은 된다. OpenAI 실제 키는 LiteLLM 만 갖고, 앱은 자기 네임스페이스의 `http://litellm:4000` 을 가상 키로 부른다. 와치냥 Web 만 예외다. 웹의 보고서 분석 코드가 OpenAI 기본 주소만 받아서 `watchnyang/openai` 를 직접 쓴다. 이 호출에는 LiteLLM 의 예산, 분당 요청 수, 개인정보 가림이 적용되지 않는다.
 
 | | 매무새 | 와치냥 |
 | --- | --- | --- |
@@ -306,7 +306,7 @@ dbs="$(terraform -chdir=terraform/envs/dev/10-base output -json databases)"
 
 | 비밀 | 값 | 쓰는 곳 |
 | --- | --- | --- |
-| `watchnyang/openai`, `maemusae/openai` | OpenAI 키 문자열 | 각 LiteLLM |
+| `watchnyang/openai`, `maemusae/openai` | OpenAI 키 문자열 | 각 LiteLLM. `watchnyang/openai` 는 와치냥 Web 도 읽는다 |
 | `watchnyang/litellm`, `maemusae/litellm` | `{"master_key", "salt_key"}` JSON | 각 LiteLLM 과 키 등록 Job |
 | `watchnyang/ops-llm-key` | 가상 키 문자열 | OPS api, worker. 키 등록 Job |
 | `services/maemusae/llm-key` | 가상 키 문자열 | 매무새 api. 키 등록 Job |
