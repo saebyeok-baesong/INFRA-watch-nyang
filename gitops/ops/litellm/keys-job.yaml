@@ -15,5 +15,6 @@ spec:
             - name: KEY_SPECS
               value: |
                 [
-                  {"key_env": "OPS_KEY", "key_alias": "watchnyang-ops", "models": ["gpt-4.1-mini", "gpt-4.1"], "max_budget": 20, "budget_duration": "30d", "rpm_limit": 120}
+                  {"key_env": "OPS_KEY", "key_alias": "watchnyang-ops", "models": ["gpt-4.1-mini", "gpt-4.1"], "max_budget": 20, "budget_duration": "30d", "rpm_limit": 120},
+                  {"key_env": "WEB_KEY", "key_alias": "watchnyang-web", "models": ["gpt-4o-mini"], "max_budget": 5, "budget_duration": "30d", "rpm_limit": 20}
                 ]

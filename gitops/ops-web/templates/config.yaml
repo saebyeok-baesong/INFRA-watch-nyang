@@ -16,6 +16,7 @@ data:
   MAIL_BACKEND: console
   LLM_PROVIDER: openai
   LLM_MODEL: gpt-4o-mini
+  LLM_BASE_URL: http://litellm.watchnyang.svc:4000
   LLM_MAX_RETRIES: "0"
 ---
 apiVersion: external-secrets.io/v1
@@ -38,11 +39,7 @@ spec:
         AUDIT_HMAC_KEY: "{{`{{ .AUDIT_HMAC_KEY }}`}}"
         PII_ENCRYPTION_KEYS: "{{`{{ .PII_ENCRYPTION_KEYS }}`}}"
         PII_HMAC_KEY: "{{`{{ .PII_HMAC_KEY }}`}}"
-        # 웹의 보고서 분석은 OpenAI 기본 주소만 받아서 LiteLLM 가상 키를 쓸 수 없다
-        OPENAI_API_KEY: "{{`{{ .OPENAI_API_KEY }}`}}"
-  data:
-    - secretKey: OPENAI_API_KEY
-      remoteRef: { key: watchnyang/openai }
+        OPENAI_API_KEY: "{{`{{ .LLM_KEY }}`}}"
   dataFrom:
     - extract:
         key: watchnyang/web-demo
