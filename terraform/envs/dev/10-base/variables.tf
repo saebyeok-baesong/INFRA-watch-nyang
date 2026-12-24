@@ -66,7 +66,7 @@ variable "rds_availability_zone" {
 
 variable "databases" {
   description = <<-EOT
-    RDS PostgreSQL 인스턴스. 키가 DB 이름이 되고, identifier 가 없으면 식별자 접미사도 된다. ops 안의 watchnyang, litellm DB 는 terraform/sql/ops-db-roles.sql 이 만든다.
+    RDS PostgreSQL 인스턴스. 키가 DB 이름이 되고, identifier 가 없으면 식별자 접미사도 된다. ops 안의 watchnyang, litellm DB 는 terraform/sql/ops-db-roles.sql 이, watchnyang_web_demo 는 terraform/sql/web-demo-db.sql 이 만든다.
     node_group 은 이 RDS 에 접속할 수 있는 유일한 노드그룹이다(RDS 마다 보안 그룹을 따로 둔다).
     availability_zone 을 바꾸면 인스턴스를 새로 만든다. 이미 있는 RDS 는 docs/runbooks/rds-az-move.md 대로 먼저 옮긴 뒤 바꾼다.
   EOT
@@ -202,7 +202,7 @@ variable "ops_secrets" {
   description = "OPS 프로그램끼리 쓰는 토큰 비밀 이름. 값은 사람이 넣는다(docs/architecture.md \"gitops OPS\")"
   type        = list(string)
   # alertmanager-token 은 monitoring 이, maemusae-ingest-token 은 매무새 api 가 함께 읽어서 따로 둔다
-  default = ["watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token"]
+  default = ["watchnyang/ops", "watchnyang/alertmanager-token", "watchnyang/maemusae-ingest-token", "watchnyang/web-demo"]
 }
 
 variable "security_scan_repositories" {
