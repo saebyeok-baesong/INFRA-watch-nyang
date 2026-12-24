@@ -38,7 +38,7 @@
 | --- | --- | --- |
 | `web` | `f3611e38…` | SERVICE-maemusae |
 | `api` | `4e2b7327…` | SERVICE-maemusae `72522d2`(트레이스에서 쿼리 문자열 삭제) |
-| `ops` | `077c31e0…` | OPS `501f636`(지표 요약 속도 개선) |
+| `ops` | `3092b15d…` | OPS `bb7aa7a`(경보 이력 저장) |
 | `guardrail` | `9b347cbe…` | SECURITY `91caadf`(`/v1/sanitize-logs`) |
 
 ECR `ops-web`, `ops-web-api`(와치냥 Web)는 저장소만 있고 배포 줄이 없습니다.
