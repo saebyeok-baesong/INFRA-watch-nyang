@@ -69,7 +69,7 @@ spec:
   ports:
     - { name: http, port: 8000, targetPort: http }
 ---
-# Alertmanager 와 Alloy(monitoring), worker, 승인 봇, kube-bench, 매무새 api, 밖에서 오는 ALB(퍼블릭 서브넷)만 부른다
+# Alertmanager 와 Alloy(monitoring), worker, 승인 봇, kube-bench, 와치냥 웹 api, 매무새 api, 밖에서 오는 ALB(퍼블릭 서브넷)만 부른다
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -84,7 +84,7 @@ spec:
             matchLabels: { kubernetes.io/metadata.name: monitoring }
         - podSelector:
             matchExpressions:
-              - { key: app, operator: In, values: [ops-worker, ops-approvals, kube-bench] }
+              - { key: app, operator: In, values: [ops-worker, ops-approvals, kube-bench, web-api] }
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: maemusae }
           podSelector:
